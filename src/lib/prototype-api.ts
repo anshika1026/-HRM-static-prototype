@@ -1,4 +1,4 @@
-import { attendance, candidates, departments, employees, leaveRequests, mockLists, notifications, projects, prototypeOrganization } from './prototype-data';
+﻿import { attendance, candidates, departments, employees, leaveRequests, mockLists, notifications, projects, prototypeOrganization } from './prototype-data';
 
 type MockRecord = { id?: string; [key: string]: unknown };
 const lists: Record<string, MockRecord[]> = Object.fromEntries(Object.entries(mockLists).map(([key, value]) => [key, [...value] as MockRecord[]]));
@@ -33,7 +33,7 @@ function responseFor(pathname: string, init: RequestInit) {
   const body = (() => { try { return JSON.parse(String(init.body ?? '{}')); } catch { return {}; } })();
   if (path === '/auth/me' || path === '/auth/me/') {
     try {
-      const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { role?: string; id?: string; email?: string; firstName?: string; lastName?: string; permissions?: string[]; planModules?: string[] } | null;
+      const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { role?: string; id?: string; email?: string; firstName?: string; lastName?: string; avatarUrl?: string | null; permissions?: string[]; planModules?: string[] } | null;
       if (session) {
         const own = employees.find((employee) => employee.user.id === session.id) ?? employees[0]!;
         return json({ user: { id: session.id, email: session.email, firstName: session.firstName, lastName: session.lastName, avatarUrl: session.avatarUrl ?? own.user.avatarUrl }, role: session.role, permissions: session.permissions ?? [], planModules: session.planModules ?? [], organization: session.role === 'platform_admin' ? null : prototypeOrganization, subscriptionPlanKey: 'enterprise', subscriptionStatus: 'ACTIVE', subscriptionAccessRestricted: false, profile: own });
@@ -140,14 +140,14 @@ function responseFor(pathname: string, init: RequestInit) {
     const visibleProjects = self ? (lists.projects ?? []).filter((item) => (item as { members?: Array<{ user?: { id?: string } }> }).members?.some((member) => member.user?.id === self.user.id)) : lists.projects ?? [];
     const visibleTasks = self ? (lists.tasks ?? []).filter((item) => (item as { assignees?: Array<{ id?: string }> }).assignees?.some((assignee) => assignee.id === self.id)) : lists.tasks ?? [];
     const visibleAssets = self ? (lists.assets ?? []).filter((item) => (item as { assignedTo?: { id?: string } }).assignedTo?.id === self.id) : lists.assets ?? [];
-    add(visibleEmployees, 'employees', (item) => ({ title: `${String(item.firstName ?? '')} ${String(item.lastName ?? '')}`.trim(), description: `${String(item.employeeId ?? '')} Â· ${String((item.department as { name?: string } | undefined)?.name ?? '')}`, href: self ? '/employee/profile' : `/employees/${item.id}` }));
-    add(visibleAttendance as unknown as MockRecord[], 'attendance', (item) => ({ title: `Attendance Â· ${String((item.employeeProfile as { user?: { firstName?: string; lastName?: string } } | undefined)?.user?.firstName ?? 'Personal')} ${String((item.employeeProfile as { user?: { lastName?: string } } | undefined)?.user?.lastName ?? '')}`, description: `${String(item.date ?? '')} Â· ${String(item.status ?? '')}`, href: '/attendance', status: String(item.status ?? '') }));
-    add(visibleLeaves as unknown as MockRecord[], 'leave', (item) => ({ title: `${String(item.type ?? 'Leave')} request`, description: `${String(item.startDate ?? '')} Â· ${String(item.status ?? '')}`, href: '/leave', status: String(item.status ?? '') }));
-    add(visiblePayroll, 'payroll', (item) => ({ title: `Payslip Â· ${String(item.period ?? 'December 2026')}`, description: String(item.status ?? 'READY'), href: '/payroll', status: String(item.status ?? '') }));
+    add(visibleEmployees, 'employees', (item) => ({ title: `${String(item.firstName ?? '')} ${String(item.lastName ?? '')}`.trim(), description: `${String(item.employeeId ?? '')} Ã‚Â· ${String((item.department as { name?: string } | undefined)?.name ?? '')}`, href: self ? '/employee/profile' : `/employees/${item.id}` }));
+    add(visibleAttendance as unknown as MockRecord[], 'attendance', (item) => ({ title: `Attendance Ã‚Â· ${String((item.employeeProfile as { user?: { firstName?: string; lastName?: string } } | undefined)?.user?.firstName ?? 'Personal')} ${String((item.employeeProfile as { user?: { lastName?: string } } | undefined)?.user?.lastName ?? '')}`, description: `${String(item.date ?? '')} Ã‚Â· ${String(item.status ?? '')}`, href: '/attendance', status: String(item.status ?? '') }));
+    add(visibleLeaves as unknown as MockRecord[], 'leave', (item) => ({ title: `${String(item.type ?? 'Leave')} request`, description: `${String(item.startDate ?? '')} Ã‚Â· ${String(item.status ?? '')}`, href: '/leave', status: String(item.status ?? '') }));
+    add(visiblePayroll, 'payroll', (item) => ({ title: `Payslip Ã‚Â· ${String(item.period ?? 'December 2026')}`, description: String(item.status ?? 'READY'), href: '/payroll', status: String(item.status ?? '') }));
     if (!self) add(lists.candidates ?? [], 'recruitment', (item) => ({ title: `${String(item.firstName ?? '')} ${String(item.lastName ?? '')}`, description: String(item.currentTitle ?? 'Candidate'), href: '/recruitment/candidates', status: String(item.stage ?? '') }));
     add(visibleProjects, 'projects', (item) => ({ title: String(item.name ?? ''), description: String(item.code ?? item.status ?? ''), href: `/projects/${item.id}`, status: String(item.status ?? '') }));
     add(visibleTasks, 'projects', (item) => ({ title: String(item.title ?? ''), description: String((item.project as { name?: string } | undefined)?.name ?? 'Task'), href: '/projects/tasks', status: String(item.status ?? '') }));
-    if (!self) add(lists.vendors ?? [], 'vendors', (item) => ({ title: String(item.name ?? ''), description: `${String(item.category ?? '')} Â· ${String(item.city ?? '')}`, href: '/vendors', status: String(item.status ?? '') }));
+    if (!self) add(lists.vendors ?? [], 'vendors', (item) => ({ title: String(item.name ?? ''), description: `${String(item.category ?? '')} Ã‚Â· ${String(item.city ?? '')}`, href: '/vendors', status: String(item.status ?? '') }));
     add(visibleAssets, 'assets', (item) => ({ title: String(item.name ?? ''), description: String(item.assetTag ?? ''), href: '/assets', status: String(item.status ?? '') }));
     const page = Number(new URL(path, 'https://prototype.invalid').searchParams.get('page') ?? '1') || 1;
     const limit = Number(new URL(path, 'https://prototype.invalid').searchParams.get('limit') ?? '10') || 10;
