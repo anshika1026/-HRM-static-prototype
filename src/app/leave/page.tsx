@@ -1,0 +1,134 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import * as L from '@/lib/leave';
+
+export default function LeavePage() {
+  const [balances, setBalances] = useState<L.LeaveBalance[]>([]);
+  const [applications, setApplications] = useState<L.LeaveApplication[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const { fetchMe } = await import('@/lib/auth');
+        const currentUser = await fetchMe();
+        setRole(currentUser.role);
+        const [bals, apps] = await Promise.all([
+          // The API scopes this query to the authenticated employee unless the
+          // caller has organization-wide balance-management permission.
+          L.fetchBalances({ pageSize: 50 }),
+          L.fetchApplications({ page: 1, pageSize: 5 }),
+        ]);
+        setBalances(bals.data);
+        setApplications(apps.data);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to load leave data';
+        if (msg.toLowerCase().includes('unauth') || msg.toLowerCase().includes('invalid token')) {
+          window.location.href = '/login';
+          return;
+        }
+        setError(msg);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const totals = balances.reduce(
+    (acc, b) => {
+      acc.entitlement += Number(b.entitlementDays || 0);
+      acc.available += Number(b.availableDays || 0);
+      acc.used += Number(b.usedDays || 0);
+      acc.pending += Number(b.pendingDays || 0);
+      return acc;
+    },
+    { entitlement: 0, available: 0, used: 0, pending: 0 },
+  );
+
+  if (loading) return <div className="px-4 py-8 text-sm text-muted-foreground">Loading leave…</div>;
+  if (error) return <div className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</div>;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-primary">People operations</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Leave</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Track leave balances and applications.</p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ['Total entitlement', totals.entitlement],
+          ['Available', totals.available],
+          ['Used', totals.used],
+          ['Pending', totals.pending],
+        ].map(([label, value], index) => (
+          <div key={label} className={`rounded-2xl border p-5 shadow-card ${[
+            'border-blue-500/25 bg-blue-500/10',
+            'border-emerald-500/25 bg-emerald-500/10',
+            'border-violet-500/25 bg-violet-500/10',
+            'border-orange-500/25 bg-orange-500/10',
+          ][index]}`}>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+            <p className="mt-2 text-2xl font-semibold text-foreground">{Number(value).toFixed(1)}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <h2 className="mb-4 text-base font-semibold text-foreground">Leave type breakdown</h2>
+          {balances.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No leave allocations are configured yet. An authorized administrator or HR Manager can create an allocation from the organization’s leave policy in Leave balances.</p>
+          ) : (
+            <div className="space-y-3">
+              {balances.map((b) => (
+                <div key={b.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">{b.leaveType?.name ?? b.leaveTypeId}</p>
+                    <p className="text-xs text-muted-foreground">Available {Number(b.availableDays).toFixed(1)} / Used {Number(b.usedDays).toFixed(1)}</p>
+                  </div>
+                  <Badge variant="default">{Number(b.pendingDays).toFixed(1)} pending</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-semibold text-foreground">Recent applications</h2>
+            {role === 'employee' && <Link href="/leave/applications" className="text-xs font-medium text-primary hover:underline">View all</Link>}
+          </div>
+          {applications.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No applications found.</p>
+          ) : (
+            <div className="space-y-3">
+              {applications.map((a) => (
+                <div key={a.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                  <div>
+                  </div>
+                  <Badge variant={a.status === 'APPROVED' ? 'success' : a.status === 'REJECTED' ? 'danger' : a.status === 'CANCELLED' ? 'default' : 'warning'}>{a.status}</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        {role === 'employee' && <><Link href="/leave/apply"><Button>Apply for leave</Button></Link>
+        <Link href="/leave/applications"><Button variant="outline">My applications</Button></Link></>}
+        <Link href="/leave/approvals"><Button variant="outline">Approvals</Button></Link>
+        <Link href="/leave/types"><Button variant="outline">Leave types</Button></Link>
+        <Link href="/leave/balances"><Button variant="outline">Balances</Button></Link>
+      </div>
+    </div>
+  );
+}

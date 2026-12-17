@@ -1,0 +1,198 @@
+import { attendance, candidates, departments, employees, leaveRequests, mockLists, notifications, projects, prototypeOrganization } from './prototype-data';
+
+type MockRecord = { id?: string; [key: string]: unknown };
+const lists: Record<string, MockRecord[]> = Object.fromEntries(Object.entries(mockLists).map(([key, value]) => [key, [...value] as MockRecord[]]));
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const clone = <T,>(value: T): T => structuredClone(value);
+function demoEmployeeRecord() {
+  try {
+    const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { role?: string; id?: string } | null;
+    return session?.role === 'employee' ? employees.find((employee) => employee.user.id === session.id) ?? employees[0]! : null;
+  } catch { return null; }
+}
+const byResource: Record<string, string> = {
+  employee: 'employees', employees: 'employees', 'employee-profiles': 'employee-profiles', departments: 'departments',
+  attendance: 'attendance', records: 'attendance-records', leave: 'leaves', leaves: 'leaves', requests: 'leave-requests',
+  candidates: 'candidates', applications: 'applications', offers: 'offers', interviews: 'interviews',
+  projects: 'projects', tasks: 'tasks', vendors: 'vendors', assets: 'assets', training: 'trainings', trainings: 'trainings',
+  performance: 'performance', payroll: 'payroll-records', notifications: 'notifications', announcements: 'announcements',
+  organizations: 'organizations', roles: 'roles', plans: 'plans', templates: 'email-templates', 'audit-logs': 'audit-logs',
+};
+function resourceFor(path: string) {
+  const parts = path.split('/').filter(Boolean);
+  for (const part of parts) if (byResource[part]) return byResource[part];
+  return '';
+}
+function organizationUser(role = 'org_admin') {
+  const employee = employees[1];
+  return { user: { id: employee.user.id, email: employee.user.email, firstName: employee.firstName, lastName: employee.lastName, avatarUrl: null, locale: 'en' }, organization: prototypeOrganization, role, permissions: ['*', 'attendance.checkin', 'leave.manage.types', 'projects.manage'], planModules: ['employees', 'documents', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'onboarding-offboarding', 'employee-engagement', 'policy-compliance'], subscriptionPlanKey: 'enterprise', subscriptionStatus: 'ACTIVE', subscriptionAccessRestricted: false };
+}
+function responseFor(pathname: string, init: RequestInit) {
+  const method = (init.method ?? 'GET').toUpperCase();
+  const path = pathname.replace(/^\/api\//, '/');
+  const body = (() => { try { return JSON.parse(String(init.body ?? '{}')); } catch { return {}; } })();
+  if (path === '/auth/me' || path === '/auth/me/') {
+    try {
+      const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { role?: string; id?: string; email?: string; firstName?: string; lastName?: string; permissions?: string[]; planModules?: string[] } | null;
+      if (session) {
+        const own = employees.find((employee) => employee.user.id === session.id) ?? employees[0]!;
+        return json({ user: { id: session.id, email: session.email, firstName: session.firstName, lastName: session.lastName }, role: session.role, permissions: session.permissions ?? [], planModules: session.planModules ?? [], organization: session.role === 'platform_admin' ? null : prototypeOrganization, subscriptionPlanKey: 'enterprise', subscriptionStatus: 'ACTIVE', subscriptionAccessRestricted: false, profile: own });
+      }
+    } catch { /* fall through to the signed-out demo response */ }
+  }
+  if (path === '/employees/me' || path === '/employees/me/') {
+    const self = demoEmployeeRecord() ?? employees[1]!;
+    return json({ ...self, manager: self.manager ? { employeeId: employees[1]!.employeeId, user: employees[1]!.user } : null });
+  }
+  if (path.startsWith('/holidays')) return json([
+    { id: 'holiday-1', name: 'Christmas Day', date: '2026-12-25', branchId: null, departmentId: null, type: 'PUBLIC', paid: true },
+    { id: 'holiday-2', name: 'Republic Day', date: '2027-01-26', branchId: null, departmentId: null, type: 'PUBLIC', paid: true },
+    { id: 'holiday-3', name: 'Holi', date: '2027-03-22', branchId: null, departmentId: null, type: 'PUBLIC', paid: true },
+  ]);
+  if (path === '/attendance/me' || path === '/attendance/me/') {
+    const self = demoEmployeeRecord() ?? employees[0]!;
+    const record = attendance.find((item) => item.employeeProfile.id === self.id) ?? null;
+    return json({ status: record?.checkOutAt ? 'PUNCHED_OUT' : record?.checkInAt ? 'ON_DUTY' : 'NOT_PUNCHED_IN', date: new Date().toISOString().slice(0, 10), calculatedAt: new Date().toISOString(), elapsedSeconds: 0, productiveSeconds: 0, record: record ? { checkInAt: record.checkInAt, checkOutAt: record.checkOutAt, status: record.status, actualWorkMinutes: null } : null, shift: { name: 'Standard Day', startTime: '09:00', endTime: '18:00' }, breakPolicy: { permittedShortBreaks: 2, maxShortBreakMinutes: 15, totalShortBreakMinutes: 0, remainingTodayMinutes: 30 }, activeBreak: null, nextBreakMinutes: record?.checkInAt ? 90 : 0, completedBreaks: 0, lunch: { startTime: '13:00', endTime: '14:00', durationMinutes: 60, flexible: true } });
+  }
+  if (path === '/training/me' || path === '/training/me/') return json([
+    { enrollmentId: 'enrollment-1', status: 'IN_PROGRESS', assignedAt: '2026-11-20', completedAt: null, title: 'Workplace Security Essentials', provider: 'Suryatech Learning', startsAt: '2026-11-20', endsAt: '2026-12-30' },
+  ]);
+  if (path === '/documents/me' || path === '/documents/me/') return json({ completion: { hasRequirements: true, overallPercent: 75 }, documents: [
+    { name: 'Employment Contract', status: 'APPROVED', isRequired: true },
+    { name: 'PAN Card', status: 'APPROVED', isRequired: true },
+    { name: 'Address Proof', status: 'PENDING_REVIEW', isRequired: true },
+    { name: 'Bank Details', status: 'APPROVED', isRequired: true },
+  ] });
+  if (path === '/api/v1/products' || path === '/api/v1/products/') return json([{ id: 'product-hrm', slug: 'people-pilot-hrm', name: 'People Pilot HRM', description: 'A connected people operations workspace for growing teams.', plans: [{ id: 'plan-enterprise', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', entitlements: { maxEmployees: 500, maxStorageMb: 50000, modules: ['Attendance', 'Leave', 'Payroll', 'Recruitment', 'Projects'] }, prices: [{ id: 'price-monthly', billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR' }, { id: 'price-yearly', billingInterval: 'YEARLY', amountMinor: 2499000, currency: 'INR' }] }] }]);
+  if (path.includes('/api/v1/checkout/orders') && method === 'POST' && !path.includes('payment-session')) return json({ orderId: 'order-demo-2026', accessToken: 'demo-access-token' }, 201);
+  if (path.includes('/payment-session')) return json({ provider: 'demo', checkoutUrl: '/checkout/result?demo=success' });
+  if (path === '/public/jobs' || path.startsWith('/public/jobs?')) return json({ items: [{ slug: 'senior-software-engineer', title: 'Senior Software Engineer', description: 'Build reliable products for teams across India.', location: 'Bengaluru, Karnataka', employmentType: 'FULL_TIME', department: { name: 'Engineering' }, organization: { slug: 'suryatech', name: prototypeOrganization.name } }, { slug: 'people-operations-associate', title: 'People Operations Associate', description: 'Help create a thoughtful employee experience.', location: 'Mumbai, Maharashtra', employmentType: 'FULL_TIME', department: { name: 'Human Resources' }, organization: { slug: 'suryatech', name: prototypeOrganization.name } }] });
+  if (path.startsWith('/public/jobs/')) {
+    const slug = path.split('/').filter(Boolean)[2] ?? 'senior-software-engineer';
+    const title = slug.split('-').map((word) => word[0]?.toUpperCase() + word.slice(1)).join(' ');
+    if (path.endsWith('/applications') && method === 'POST') return json({ referenceNumber: `STI-APP-${new Date().getFullYear()}-0042`, status: 'RECEIVED' }, 201);
+    if (path.endsWith('/events')) return json({ success: true });
+    return json({ id: `job-${slug}`, slug, title, description: `Join Suryatech Industries and help build the next chapter of our ${title.toLowerCase()} team.`, responsibilities: 'Collaborate with colleagues across India and deliver thoughtful, high-quality work.', requirements: 'Relevant experience, clear communication, and curiosity.', skills: ['Communication', 'Problem solving'], employmentType: 'FULL_TIME', salaryVisible: true, salaryMinimum: 1200000, salaryMaximum: 2200000, salaryCurrency: 'INR', location: 'Bengaluru, Karnataka', publishedAt: '2026-12-01', department: { name: slug.includes('people') ? 'Human Resources' : 'Engineering' }, organization: { slug: 'suryatech', name: prototypeOrganization.name } });
+  }
+  const resourceKey = resourceFor(path);
+  if (path.includes('/email-management/templates/preview') && method === 'POST') return json({ subject: String(body.subject ?? 'Welcome'), text: String(body.body ?? 'Preview message') });
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && resourceKey) {
+    const values = lists[resourceKey] ?? (lists[resourceKey] = []);
+    const lastId = path.split('/').filter(Boolean).at(-1) ?? '';
+    const index = values.findIndex((item) => item.id === lastId);
+    if (method === 'POST') { const created = { id: `${resourceKey}-${Date.now()}`, status: 'ACTIVE', ...body } as MockRecord; values.unshift(created); return json(created, 201); }
+    if (method === 'DELETE') { if (index >= 0) values.splice(index, 1); return json({ success: true }); }
+    if (index >= 0) { values[index] = { ...values[index], ...body, ...(lastId !== resourceKey ? { status: lastId.toUpperCase() } : {}) }; return json(values[index]); }
+    return json({ success: true, status: 'UPDATED', message: 'Saved in this prototype session.' });
+  }
+  if (path.startsWith('/auth/')) {
+    if (path.includes('demo-login')) {
+      const roles: Record<string, string> = { platform_admin: 'platform_admin', org_admin: 'org_admin', hr_manager: 'hr_manager', employee: 'employee' };
+      return json(organizationUser(roles[String(body.role)] ?? 'org_admin'));
+    }
+    return json(organizationUser());
+  }
+  if (path === '/organizations/current' || path === '/organization') return json(prototypeOrganization);
+  if (path.startsWith('/settings/organization')) return json({ name: prototypeOrganization.name, slug: prototypeOrganization.slug, email: 'people@suryatech.in', timezone: 'Asia/Kolkata', currency: 'INR', dateFormat: 'DD/MM/YYYY', weekStartsOn: 'MONDAY', theme: 'light', settings: {}, departments });
+  if (path.includes('/departments')) return json(departments);
+  if (path.includes('/employees/stats') || path.endsWith('/stats')) return json({ total: employees.length, active: employees.length, onLeave: 2, newJoiners: 3, totalEmployees: employees.length });
+  if (path.startsWith('/reports/personal')) {
+    const self = demoEmployeeRecord() ?? employees[0]!;
+    const ownAttendance = attendance.filter((record) => record.employeeProfile.id === self.id);
+    const ownLeaves = leaveRequests.filter((request) => request.employeeProfile.id === self.id);
+    const ownPayroll = (lists['payroll-records'] ?? []).filter((record) => (record as { employeeProfile?: { id?: string } }).employeeProfile?.id === self.id);
+    return json({ attendance: { total: ownAttendance.length, present: ownAttendance.filter((record) => record.status === 'PRESENT').length, absent: 0, late: ownAttendance.filter((record) => record.status === 'LATE').length, percent: 100, history: ownAttendance.map((record) => ({ ...record, actualWorkMinutes: null })) }, leave: { byStatus: [], requests: ownLeaves, balances: [{ type: 'Earned Leave', availableDays: 12, usedDays: 6 }, { type: 'Casual Leave', availableDays: 8, usedDays: 4 }, { type: 'Sick Leave', availableDays: 10, usedDays: 0 }] }, payroll: ownPayroll.map((record) => ({ currency: 'INR', grossEarnings: (record as { grossPay?: number }).grossPay ?? 0, netPay: (record as { netPay?: number }).netPay ?? 0, period: { startDate: '2026-12-01', endDate: '2026-12-31' } })) });
+  }
+  if (path.startsWith('/reports/workforce')) { const self = demoEmployeeRecord(); const rows = self ? [self] : employees; return json({ total: rows.length, active: rows.length, inactive: 0, joiners: self ? 0 : 3, recentJoiners: rows.slice(0, 4).map((employee) => ({ employeeId: employee.employeeId, hireDate: employee.hireDate, user: employee.user, department: employee.department, designation: employee.designation })), byStatus: [{ status: 'ACTIVE', count: rows.length }], byDepartment: self ? [{ departmentId: self.department.id, name: self.department.name, count: 1 }] : departments.map((department, i) => ({ departmentId: department.id, name: department.name, count: i < 4 ? 2 : 1 })), byEmploymentType: [{ type: 'FULL_TIME', count: rows.length }], joinersByMonth: [{ month: 'Dec 2026', count: self ? 0 : 3 }] }); }
+  if (path.startsWith('/reports/leave')) { const self = demoEmployeeRecord(); const requests = self ? leaveRequests.filter((request) => request.employeeProfile.id === self.id) : leaveRequests; return json({ total: requests.length, onLeaveToday: self ? 0 : 1, byStatus: [{ status: 'PENDING', count: requests.filter((request) => request.status === 'PENDING').length }, { status: 'APPROVED', count: requests.filter((request) => request.status === 'APPROVED').length }], byType: [{ type: 'Casual Leave', count: 1 }, { type: 'Earned Leave', count: 1 }, { type: 'Sick Leave', count: 1 }], recentApplications: requests.map((request) => ({ status: request.status, startDate: request.startDate, endDate: request.endDate, daysRequested: request.days, createdAt: new Date().toISOString(), leaveType: request.leaveType, employeeProfile: request.employeeProfile })) }); }
+  if (path.startsWith('/reports/recruitment')) return json({ openJobs: 2, openPositions: 3, applicants: candidates.length, interviews: 2 });
+  if (path.startsWith('/reports/documents')) return json({ completion: { pending: 4, missing: 2, rejected: 1 } });
+  if (path.startsWith('/reports/payroll')) return json({ totals: { processedRecords: employees.length }, byStatus: [{ status: 'READY', count: employees.length }] });
+  if (path.startsWith('/reports/vendors')) return json({ purchases: { count: 6, totalAmount: 485000 }, note: 'Sample vendor totals' });
+  if (path.startsWith('/projects/stats/summary')) return json({ projects: projects.length, active: projects.length, completed: 0, tasks: 24 });
+  if (path.includes('/attendance/shift-assignments')) return json(employees.slice(0, 6).map((employee, i) => ({ id: `shift-assignment-${i + 1}`, effectiveFrom: '2026-12-01', effectiveTo: null, shift: { name: i % 2 ? 'Customer Support Evening' : 'Standard Day', startTime: i % 2 ? '13:00' : '09:00', endTime: i % 2 ? '22:00' : '18:00' }, employeeProfile: { employeeId: employee.employeeId, user: employee.user }, department: employee.department })));
+  if (path.startsWith('/engagement/birthdays')) return json([{ id: 'birthday-1', employeeName: 'Aarav Sharma', department: 'Engineering', date: '2026-12-22', daysUntil: 5 }, { id: 'birthday-2', employeeName: 'Meera Kapoor', department: 'Marketing', date: '2026-12-29', daysUntil: 12 }]);
+  if (path.includes('/attendance') && path.includes('summary')) { const self = demoEmployeeRecord(); const records = self ? attendance.filter((record) => record.employeeProfile.id === self.id) : attendance; return json({ date: new Date().toISOString().slice(0, 10), totalEmployees: self ? 1 : employees.length, totalRecords: records.length, present: records.filter((record) => record.status === 'PRESENT').length, late: records.filter((record) => record.status === 'LATE').length, absent: self ? 0 : 2, onLeave: self ? 0 : 2, halfDay: 0, earlyLeave: 0, notCheckedIn: 0 }); }
+  if (path.includes('/reports/attendance')) { const self = demoEmployeeRecord(); const records = self ? attendance.filter((record) => record.employeeProfile.id === self.id) : attendance; return json({ totalRecords: records.length, present: records.filter((record) => record.status === 'PRESENT').length, late: records.filter((record) => record.status === 'LATE').length, absent: self ? 0 : 2, earlyDeparture: 0, attendancePercent: records.length ? 100 : 0, byStatus: [{ status: 'PRESENT', count: records.filter((record) => record.status === 'PRESENT').length }, { status: 'LATE', count: records.filter((record) => record.status === 'LATE').length }], trend: Array.from({ length: 12 }, (_, i) => ({ date: `2026-${String(i + 1).padStart(2, '0')}-15`, count: self ? (i % 3 === 0 ? 1 : 0) : 7 + i % 4 })), history: records }); }
+  if (path.includes('/attendance')) { const self = demoEmployeeRecord(); const records = (self ? attendance.filter((record) => record.employeeProfile.id === self.id) : attendance).map((record) => ({ ...record, employeeProfile: record.employeeProfile })); return json({ data: records, meta: { page: 1, pageSize: 20, total: records.length, totalPages: 1 }, page: 1, pageSize: 20, total: records.length, totalPages: 1, employees: (self ? [self] : employees).map((e) => ({ ...e, attendance: records.find((r) => r.employeeProfile.id === e.id) ?? null })) }); }
+  if (path.includes('/dashboard')) return json({ totalEmployees: employees.length, activeEmployees: employees.length, presentToday: 7, onLeaveToday: 2, pendingApprovals: 2, payroll: 1728000, departments, attendance, recentActivity: notifications });
+  if (path.includes('/leave') || path.includes('/leave-management')) { const self = demoEmployeeRecord(); const requests = self ? leaveRequests.filter((request) => request.employeeProfile.id === self.id) : leaveRequests; return json(path.includes('balance') ? (self ? [self] : employees).map((e) => ({ employeeProfile: e, earnedLeave: 18, casualLeave: 12, sickLeave: 10, used: 6, available: 24 })) : path.includes('type') ? lists['leave-types'] : { data: clone(requests), items: clone(requests), requests: clone(requests), meta: { page: 1, pageSize: 20, total: requests.length, totalPages: 1 } }); }
+  if (path.includes('/payroll')) { const self = demoEmployeeRecord(); const records = (lists['payroll-records'] ?? []).filter((record) => !self || (record as { employeeProfile?: { id?: string } }).employeeProfile?.id === self.id); const gross = records.reduce((sum, record) => sum + Number((record as { grossPay?: number }).grossPay ?? 0), 0); const net = records.reduce((sum, record) => sum + Number((record as { netPay?: number }).netPay ?? 0), 0); return json(path.includes('dashboard') ? { totalEmployees: self ? 1 : records.length, totalGross: gross, totalNet: net, period: 'December 2026', records, summary: { grossPay: gross, netPay: net, employeeCount: self ? 1 : records.length } } : { data: records, items: records, records, periods: [{ id: 'period-2026-12', name: 'December 2026', status: 'READY' }], meta: { page: 1, pageSize: 20, total: records.length, totalPages: 1 } }); }
+  if (path.includes('/subscription') || path.includes('/products') || path.includes('/plans')) return json({ subscription: { plan: { name: 'Enterprise', key: 'enterprise' }, status: 'ACTIVE', accessRestricted: false, currentPeriodEnd: '2027-01-31' }, plans: lists.plans, items: lists.plans });
+  if (path.startsWith('/assets') && method === 'GET') {
+    const self = demoEmployeeRecord();
+    const ownAssets = (lists.assets ?? []).filter((asset) => !self || (asset as { assignedTo?: { id?: string } }).assignedTo?.id === self.id);
+    const id = path.split('/').filter(Boolean).at(-1);
+    if (id && id !== 'assets') { const asset = ownAssets.find((item) => item.id === id); return asset ? json(clone(asset)) : json({ message: 'Asset not found.' }, 404); }
+    return json({ data: clone(ownAssets), items: clone(ownAssets), total: ownAssets.length });
+  }
+  if (path.includes('/notifications')) return json(notifications);
+  if (path === '/engagement' || path.startsWith('/engagement?')) return json({ data: lists.announcements.map((post) => ({ id: post.id, type: 'ANNOUNCEMENT', status: 'PUBLISHED', title: post.title, content: post.body, createdAt: post.createdAt, createdBy: { firstName: 'Ananya', lastName: 'Iyer' } })), birthdays: [{ id: 'birthday-1', employeeName: 'Aarav Sharma', department: 'Engineering', date: '2026-12-22', daysUntil: 5 }], meta: { page: 1, pageSize: 5, total: 1, totalPages: 1 } });
+  if (path.startsWith('/engagement/audience-options')) return json({ employees, departments, designations: employees.map((employee) => ({ id: employee.designation.id, name: employee.designation.name, department: employee.department })), roles: [{ id: 'role-employee', key: 'employee', name: 'Employee' }, { id: 'role-hr', key: 'hr_manager', name: 'HR Manager' }] });
+  if (path.includes('/organization/languages')) return json([{ code: 'en', name: 'English' }, { code: 'hi', name: 'Hindi' }]);
+  if (path.includes('/settings/personal')) return json({ profile: organizationUser().user, sessions: [{ id: 'session-current', isCurrent: true, browser: 'This browser', lastActiveAt: new Date().toISOString() }], activities: [], revokedCount: 1 });
+  if (path.includes('/settings/organization/roles')) return json([{ id: 'role-admin', name: 'Organization Admin', key: 'org_admin', permissionKeys: ['*'], isSystem: true }, { id: 'role-hr', name: 'HR Manager', key: 'hr_manager', permissionKeys: ['employees.read', 'leave.manage'], isSystem: false }]);
+  if (path.includes('/settings/organization/permissions')) return json([{ key: 'employees.read', name: 'View employees' }, { key: 'leave.manage', name: 'Manage leave' }]);
+  if (path.includes('/settings/platform')) return json({ companyName: 'Suryatech Industries Pvt Ltd', timezone: 'Asia/Kolkata', currency: 'INR', features: {} });
+  if (path.includes('/recruitment/public-analytics')) return json([{ month: 'Dec', views: 240, applications: 36 }]);
+  if (path.includes('/recruitment')) return json(path.includes('/applications') ? lists.applications : { items: lists[resourceFor(path)] ?? [], data: lists[resourceFor(path)] ?? [], candidates: lists.candidates, applications: lists.applications, interviews: lists.interviews ?? [], offers: lists.offers ?? [], total: (lists[resourceFor(path)] ?? []).length, page: 1, pageSize: 100, meta: { page: 1, pageSize: 100, total: (lists[resourceFor(path)] ?? []).length, totalPages: 1 } });
+  if (path.includes('/projects')) {
+    const route = new URL(path, 'https://prototype.invalid').pathname;
+    const key = route.includes('/tasks') ? 'tasks' : resourceFor(route);
+    const self = demoEmployeeRecord();
+    const ownProjects = (lists.projects ?? []).filter((project) => !self || (project as { members?: Array<{ user?: { id?: string } }> }).members?.some((member) => member.user?.id === self.user.id));
+    const value = key === 'projects' && self ? ownProjects : lists[key] ?? [];
+    if (route === '/projects/stats' || route === '/projects/stats/summary') {
+      const visibleProjects = self ? ownProjects : lists.projects ?? [];
+      const visibleTasks = self ? (lists.tasks ?? []).filter((task) => (task as { assignees?: Array<{ id?: string }> }).assignees?.some((assignee) => assignee.id === self.id)) : lists.tasks ?? [];
+      const completedProjects = visibleProjects.filter((project) => (project as { status?: string }).status === 'COMPLETED');
+      const activeProjects = visibleProjects.filter((project) => (project as { status?: string }).status === 'IN_PROGRESS');
+      const completedTasks = visibleTasks.filter((task) => (task as { status?: string }).status === 'COMPLETED');
+      return json({ projects: visibleProjects.length, activeProjects: activeProjects.length, completedProjects: completedProjects.length, overdueProjects: 0, totalTasks: visibleTasks.length, completedTasks: completedTasks.length, inProgressTasks: visibleTasks.filter((task) => (task as { status?: string }).status === 'IN_PROGRESS').length, overdueTasks: 0, assignedTasks: self ? visibleTasks.length : visibleTasks.filter((task) => Boolean((task as { assignees?: unknown[] }).assignees?.length)).length, projectProgress: visibleProjects.map((project) => ({ id: project.id, name: project.name, code: project.code, status: project.status, deadline: (project as { dueDate?: string }).dueDate ?? null, totalTasks: (project as { taskCount?: number }).taskCount ?? 0, completedTasks: (project as { completedCount?: number }).completedCount ?? 0, progress: (project as { progress?: number }).progress ?? 0 })), upcomingDeadlines: [], recentActivity: [] });
+    }
+    const id = route.split('/').filter(Boolean).at(-1);
+    if (method === 'GET' && key === 'projects' && id && id !== 'projects') { const item = ownProjects.find((project) => (project as { id?: string }).id === id); return item ? json(clone(item)) : json({ message: 'Project not found.' }, 404); }
+    if (key === 'tasks' && self) {
+      const ownTasks = (lists.tasks ?? []).filter((task) => (task as { assignees?: Array<{ id?: string }> }).assignees?.some((assignee) => assignee.id === self.id));
+      return json(clone(ownTasks));
+    }
+    return json(key === 'projects' ? { items: clone(value), projects: clone(value), total: value.length } : clone(value));
+  }
+  if (path.includes('/reports')) { const self = demoEmployeeRecord(); const rows = self ? [self] : employees; return json({ employees: rows.length, headcount: rows.length, attendance: self ? 100 : 87.5, departments: self ? [{ ...self.department, count: 1 }] : departments.map((d) => ({ ...d, count: 3 })), data: rows.map((employee) => self ? { employeeId: employee.employeeId, department: employee.department, employmentStatus: employee.employmentStatus } : employee) }); }
+  if (path.includes('/email-management/templates')) return json(lists['email-templates']);
+  if (path.includes('/employee/profile') || path.includes('/auth/me')) { const self = demoEmployeeRecord(); return json(self ? { ...self, user: self.user } : organizationUser()); }
+  if (path.includes('/employee')) { const self = demoEmployeeRecord(); const records = self ? [self] : employees; return json({ items: records, data: records, meta: { page: 1, pageSize: 20, total: records.length, totalPages: 1 } }); }
+  const key = resourceFor(path);
+  const values = key ? lists[key] ?? [] : [];
+  const last = path.split('/').filter(Boolean).at(-1) ?? '';
+  if (method === 'GET') {
+    if (key && last !== key && values.length) return json(clone(values.find((v) => v.id === last) ?? values[0]));
+    if (key === 'employees' || key === 'employee-profiles') return json({ data: clone(values), items: clone(values), meta: { page: 1, pageSize: 20, total: values.length, totalPages: 1 } });
+    return json({ data: clone(values), items: clone(values), results: clone(values), total: values.length });
+  }
+  if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+    const lastId = path.split('/').filter(Boolean).at(-1);
+    const index = values.findIndex((item) => item.id === lastId);
+    if (method === 'POST') { const created = { id: `${key || 'item'}-${Date.now()}`, status: 'ACTIVE', ...body }; if (key) values.unshift(created); return json(created, 201); }
+    if (index >= 0) { values[index] = { ...values[index], ...body }; return json(values[index]); }
+    return json({ success: true, status: 'UPDATED', message: 'Saved in this prototype session.' });
+  }
+  if (method === 'DELETE') { const index = values.findIndex((item) => item.id === last); if (index >= 0) values.splice(index, 1); return json({ success: true }); }
+  return json({ success: true, id: 'demo-reference-2026', referenceNumber: 'STI-APP-2026-0042', status: 'COMPLETED', message: 'Action simulated for this prototype.' });
+}
+
+let installed = false;
+export function installPrototypeFetch() {
+  if (typeof window === 'undefined' || installed) return;
+  installed = true;
+  const original = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    let url: URL;
+    try { url = new URL(rawUrl, window.location.origin); } catch { return original(input, init); }
+    const isPrototypeRequest = url.pathname.startsWith('/__mock_api__') || url.hostname === 'localhost' && url.port === '4000' || url.pathname.startsWith('/api/auth') || url.pathname.startsWith('/api/verify-email');
+    if (!isPrototypeRequest) return original(input, init);
+    const pathname = url.pathname.replace(/^\/__mock_api__/, '') || '/';
+    return responseFor(`${pathname}${url.search}`, init ?? {});
+  };
+}
