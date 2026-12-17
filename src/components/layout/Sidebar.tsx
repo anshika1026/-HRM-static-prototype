@@ -9,7 +9,7 @@ import { BrandMark } from '@/components/branding/BrandLogo';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useTheme } from '@/app/theme-provider';
 import { apiFetch } from '@/lib/http';
-import { ClipboardCheck, Clock3, GraduationCap, LifeBuoy, Laptop, Megaphone, Briefcase } from 'lucide-react';
+import { ClipboardCheck, Clock3, GraduationCap, LifeBuoy, Laptop, Megaphone, Briefcase, Bell, Search } from 'lucide-react';
 import {
   IconDashboard,
   IconEmployees,
@@ -34,46 +34,53 @@ interface NavItem {
 
 export const mainNav: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: IconDashboard, module: 'dashboard' },
+  { href: '/profile', label: 'Profile', icon: IconEmployees, module: 'employees' },
   { href: '/employees', label: 'Employees', icon: IconEmployees, permission: 'employees.view', module: 'employees' },
-  { href: '/lifecycle', label: 'Onboarding & Offboarding', icon: ClipboardCheck, permission: 'lifecycle.view' },
-  { href: '/engagement', label: 'Engagement & Culture', icon: Megaphone },
   { href: '/attendance', label: 'Attendance', icon: IconAttendance, permission: 'attendance.view', module: 'attendance' },
   { href: '/attendance/shifts', label: 'Shift Management', icon: Clock3, permission: 'attendance.manage', module: 'attendance' },
   { href: '/leave', label: 'Leave', icon: IconLeave, permission: 'leave.view', module: 'leave' },
   { href: '/payroll', label: 'Payroll', icon: IconPayroll, permission: 'payroll.view', module: 'payroll' },
   { href: '/recruitment', label: 'Recruitment', icon: IconRecruitment, permission: 'recruitment.view.dashboard', module: 'recruitment' },
-  { href: '/vendors', label: 'Vendors', icon: IconVendors, permission: 'vendors.view', module: 'vendors' },
+  { href: '/lifecycle', label: 'Onboarding & Offboarding', icon: ClipboardCheck, permission: 'lifecycle.view' },
   { href: '/projects', label: 'Projects & Tasks', icon: Briefcase, permission: 'projects.view', module: 'projects' },
-  { href: '/policies', label: 'Policies & Compliance', icon: ClipboardCheck, permission: 'policies.manage', module: 'policy-compliance' },
-  { href: '/reports', label: 'Reports', icon: IconReports, permission: 'reports.view', module: 'reports' },
+  { href: '/documents', label: 'Documents', icon: IconEmployees, permission: 'documents.view', module: 'documents' },
   { href: '/assets', label: 'Asset Management', icon: Laptop, permission: 'assets.manage', module: 'asset-management' },
+  { href: '/vendors', label: 'Vendors', icon: IconVendors, permission: 'vendors.view', module: 'vendors' },
   { href: '/helpdesk', label: 'Employee Helpdesk', icon: LifeBuoy, permission: 'helpdesk.manage', module: 'employee-helpdesk' },
   { href: '/training', label: 'Training & Development', icon: GraduationCap, permission: 'training.manage', module: 'training-development' },
-];
-
-export const settingsNav: NavItem[] = [
-  { href: '/settings', label: 'Settings', icon: IconSettings, module: 'settings' },
+  { href: '/performance', label: 'Performance Management', icon: ClipboardCheck, permission: 'performance.view', module: 'performance' },
+  { href: '/engagement', label: 'Engagement & Culture', icon: Megaphone },
+  { href: '/policies', label: 'Policies & Compliance', icon: ClipboardCheck, permission: 'policies.manage', module: 'policy-compliance' },
+  { href: '/reports', label: 'Reports & Analytics', icon: IconReports, permission: 'reports.view', module: 'reports' },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
+  { href: '/settings', label: 'Organization Settings', icon: IconSettings, module: 'settings' },
+  { href: '/subscription', label: 'Subscription & Billing', icon: IconSettings, permission: 'subscriptions.view' },
+  { href: '/search', label: 'Global Search', icon: Search },
 ];
 
 export const employeePrimaryNav: NavItem[] = [
   { href: '/employee/dashboard', label: 'Dashboard', icon: IconDashboard, module: 'dashboard' },
-  { href: '/projects', label: 'Projects & Tasks', icon: Briefcase, permission: 'projects.view', module: 'projects' },
-  { href: '/policies', label: 'My Policies', icon: ClipboardCheck, permission: 'policies.employee.view', module: 'policy-compliance' },
   { href: '/employee/profile', label: 'My Profile', icon: IconEmployees, module: 'employees' },
-  { href: '/lifecycle', label: 'Onboarding & Offboarding', icon: ClipboardCheck, module: 'onboarding-offboarding' },
-  { href: '/engagement', label: 'Engagement & Culture', icon: Megaphone, module: 'employee-engagement' },
   { href: '/attendance', label: 'Attendance', icon: IconAttendance, module: 'attendance' },
   { href: '/leave', label: 'Leave', icon: IconLeave, module: 'leave' },
   { href: '/payroll', label: 'Payslips', icon: IconPayroll, module: 'payroll' },
   { href: '/documents', label: 'Documents', icon: IconEmployees, module: 'documents' },
-  { href: '/reports', label: 'My Reports', icon: IconReports, module: 'reports' },
   { href: '/assets', label: 'Asset Management', icon: Laptop, module: 'asset-management' },
   { href: '/helpdesk', label: 'Helpdesk', icon: LifeBuoy, module: 'employee-helpdesk' },
   { href: '/training', label: 'Training & Development', icon: GraduationCap, module: 'training-development' },
+  { href: '/performance', label: 'My Performance', icon: ClipboardCheck, permission: 'performance.self', module: 'performance' },
+  { href: '/lifecycle', label: 'Onboarding & Offboarding', icon: ClipboardCheck, module: 'onboarding-offboarding' },
+  { href: '/engagement', label: 'Engagement & Culture', icon: Megaphone, module: 'employee-engagement' },
+  { href: '/policies', label: 'My Policies', icon: ClipboardCheck, permission: 'policies.employee.view', module: 'policy-compliance' },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
+  { href: '/search', label: 'Global Search', icon: Search },
+  { href: '/reports', label: 'My Reports', icon: IconReports, module: 'reports' },
+  { href: '/projects', label: 'Projects', icon: Briefcase, permission: 'projects.view', module: 'projects' },
+  { href: '/projects/tasks', label: 'Tasks', icon: ClipboardCheck, permission: 'projects.view', module: 'projects' },
 ];
 
 function navLabel(label: string, t: (key: string) => string) {
-  const key: Record<string, string> = { Dashboard: 'dashboard', Employees: 'employees', Attendance: 'attendance', Leave: 'leave', Payroll: 'payroll', Payslips: 'payroll', Settings: 'settings', Reports: 'reports', Recruitment: 'recruitment', Documents: 'documents', 'Onboarding & Offboarding': 'onboarding', 'Training & Development': 'training', 'Engagement & Culture': 'engagement', 'Shift Management': 'shifts', 'Asset Management': 'assets', 'Employee Helpdesk': 'helpdesk', Vendors: 'vendors' };
+  const key: Record<string, string> = { Dashboard: 'dashboard', Employees: 'employees', Attendance: 'attendance', Leave: 'leave', Payroll: 'payroll', Payslips: 'payroll', Settings: 'settings', 'Organization Settings': 'settings', Reports: 'reports', 'Reports & Analytics': 'reports', Recruitment: 'recruitment', Documents: 'documents', 'Onboarding & Offboarding': 'onboarding', 'Training & Development': 'training', 'Engagement & Culture': 'engagement', 'Shift Management': 'shifts', 'Asset Management': 'assets', 'Employee Helpdesk': 'helpdesk', Vendors: 'vendors', Notifications: 'notifications', 'Global Search': 'search', 'Performance Management': 'performance', 'My Performance': 'performance', 'Subscription & Billing': 'subscription' };
   return key[label] ? t(key[label]!) : label;
 }
 
@@ -130,13 +137,7 @@ export function Sidebar({
     || (item.href === '/reports' && user?.role === 'platform_admin' && user.permissions.includes('platform.tenants.view'));
   const roleNavigation = user?.role === 'employee'
     ? employeePrimaryNav.filter((item) => hasNavigationPermission(item) && (item.href !== '/lifecycle' || (lifecycleEnabled && user.permissions.includes('lifecycle.self'))) && (item.href !== '/engagement' || engagementEnabled) && (!item.module || entitled(item.module)))
-      : [...mainNav.filter((item) => (item.href !== '/lifecycle' || lifecycleEnabled) && (item.href !== '/engagement' || engagementEnabled) && hasNavigationPermission(item) && (!item.module || item.href === '/policies' || entitled(item.module))),
-      ...(user && ['org_admin', 'hr_manager'].includes(user.role ?? '') && user.permissions.includes('subscriptions.view')
-        ? [{ href: '/subscription', label: 'Subscription', icon: IconSettings } as NavItem]
-        : []),
-      ...(entitled('documents') && (user?.role === 'org_admin' || user?.permissions.includes('documents.view') || user?.permissions.includes('documents.self'))
-        ? [{ href: '/documents', label: 'Documents', icon: IconEmployees } as NavItem]
-        : [])];
+    : mainNav.filter((item) => (item.href !== '/lifecycle' || lifecycleEnabled) && (item.href !== '/engagement' || engagementEnabled) && (item.href !== '/settings' || user?.role === 'org_admin') && hasNavigationPermission(item) && (!item.module || item.href === '/policies' || entitled(item.module)));
   const preferenceAllowed = (item: NavItem) => {
     if (!modulePreferences) return true;
     const routePreference: Record<string, string[]> = { '/employees': ['employees'], '/projects': ['projects'], '/reports': ['reports'], '/recruitment': ['leads', 'pipeline'], '/engagement': ['activities'], '/payroll': ['accounting'] };
@@ -210,37 +211,6 @@ export function Sidebar({
               );
             })}
           </ul>
-
-          <div className={`${collapsed ? 'mt-3 md:mt-3' : 'mt-6'} border-t border-white/10 pt-4`}>
-            <p className={`px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${collapsed ? 'md:hidden' : ''}`}>
-              {t('company')}
-            </p>
-            <ul className="space-y-1">
-            {settingsNav.filter((item) => user?.role === 'org_admin' && (!item.module || entitled(item.module))).map((item) => {
-                const active = isActive(item.href);
-                const Icon = item.icon;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      title={collapsed ? item.label : undefined}
-                      aria-label={collapsed ? item.label : undefined}
-                      className={`group relative flex items-center py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand-400 ${collapsed ? 'gap-3 px-3 md:justify-center md:px-0' : 'gap-3 px-3'} ${
-                        active
-                          ? 'bg-brand-500/15 text-white'
-                          : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                      }`}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={onClose}
-                    >
-                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span className={`truncate ${collapsed ? 'md:hidden' : ''}`}>{navLabel(item.label, t)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
 
           <div className="mt-auto border-t border-white/10 pt-4">
             <div className={`flex items-center gap-3 rounded-lg py-2 ${collapsed ? 'px-3 md:justify-center md:px-0' : 'px-3'}`}>

@@ -42,7 +42,7 @@ function responseFor(pathname: string, init: RequestInit) {
   }
   if (path === '/employees/me' || path === '/employees/me/') {
     const self = demoEmployeeRecord() ?? employees[1]!;
-    return json({ ...self, manager: self.manager ? { employeeId: employees[1]!.employeeId, user: employees[1]!.user } : null });
+    return json({ ...self, dateOfBirth: '1996-04-18', gender: 'MALE', nationality: 'Indian', organization: prototypeOrganization, workShift: { id: 'shift-day', name: 'Standard Day Shift' }, profileDetails: { personalEmail: `${self.user.firstName.toLowerCase()}.${self.user.lastName.toLowerCase()}@mail.example.in`, alternatePhone: null, maritalStatus: 'Not specified', bloodGroup: 'O+', currentAddress: 'Indiranagar, Bengaluru', permanentAddress: 'Mysuru, Karnataka', city: self.branch.name, state: 'Karnataka', country: 'India', postalCode: '560038', emergencyContactName: 'Demo family contact', emergencyContactRelationship: 'Parent', emergencyContactPhone: '+91 98765 43210', emergencyContactEmail: 'family@example.in', probationEndDate: '2027-04-18', confirmationDate: null, workLocation: self.branch.name, businessUnit: self.department.name, team: self.department.name, costCenter: `CC-${self.department.id}`, employeeCategory: 'Permanent', noticePeriodDays: 60, contractStartDate: self.hireDate, contractEndDate: null, exitDate: null, exitReason: null }, manager: self.manager ? { employeeId: employees[1]!.employeeId, user: employees[1]!.user } : { employeeId: employees[1]!.employeeId, user: employees[1]!.user }, user: { ...self.user, phone: self.phone } });
   }
   if (path.startsWith('/holidays')) return json([
     { id: 'holiday-1', name: 'Christmas Day', date: '2026-12-25', branchId: null, departmentId: null, type: 'PUBLIC', paid: true },
@@ -126,7 +126,40 @@ function responseFor(pathname: string, init: RequestInit) {
     if (id && id !== 'assets') { const asset = ownAssets.find((item) => item.id === id); return asset ? json(clone(asset)) : json({ message: 'Asset not found.' }, 404); }
     return json({ data: clone(ownAssets), items: clone(ownAssets), total: ownAssets.length });
   }
-  if (path.includes('/notifications')) return json(notifications);
+  if (path.includes('/global-search')) {
+    const query = new URL(path, 'https://prototype.invalid').searchParams.get('q')?.trim().toLowerCase() ?? '';
+    const self = demoEmployeeRecord();
+    const rows: Array<{ id: string; category: string; title: string; description: string; href: string; status?: string }> = [];
+    const add = (items: MockRecord[], category: string, get: (item: MockRecord) => Omit<(typeof rows)[number], 'id' | 'category'>) => {
+      for (const item of items) { const result = get(item); if (!query || `${result.title} ${result.description}`.toLowerCase().includes(query)) rows.push({ id: item.id ?? `${category}-${rows.length}`, category, ...result }); }
+    };
+    const visibleEmployees = self ? [self as unknown as MockRecord] : employees as unknown as MockRecord[];
+    const visibleAttendance = self ? attendance.filter((item) => item.employeeProfile.id === self.id) : attendance;
+    const visibleLeaves = self ? leaveRequests.filter((item) => item.employee.id === self.id) : leaveRequests;
+    const visiblePayroll = self ? (lists['payroll-records'] ?? []).filter((item) => (item as { employeeProfile?: { id?: string } }).employeeProfile?.id === self.id) : lists['payroll-records'] ?? [];
+    const visibleProjects = self ? (lists.projects ?? []).filter((item) => (item as { members?: Array<{ user?: { id?: string } }> }).members?.some((member) => member.user?.id === self.user.id)) : lists.projects ?? [];
+    const visibleTasks = self ? (lists.tasks ?? []).filter((item) => (item as { assignees?: Array<{ id?: string }> }).assignees?.some((assignee) => assignee.id === self.id)) : lists.tasks ?? [];
+    const visibleAssets = self ? (lists.assets ?? []).filter((item) => (item as { assignedTo?: { id?: string } }).assignedTo?.id === self.id) : lists.assets ?? [];
+    add(visibleEmployees, 'employees', (item) => ({ title: `${String(item.firstName ?? '')} ${String(item.lastName ?? '')}`.trim(), description: `${String(item.employeeId ?? '')} · ${String((item.department as { name?: string } | undefined)?.name ?? '')}`, href: self ? '/employee/profile' : `/employees/${item.id}` }));
+    add(visibleAttendance as unknown as MockRecord[], 'attendance', (item) => ({ title: `Attendance · ${String((item.employeeProfile as { user?: { firstName?: string; lastName?: string } } | undefined)?.user?.firstName ?? 'Personal')} ${String((item.employeeProfile as { user?: { lastName?: string } } | undefined)?.user?.lastName ?? '')}`, description: `${String(item.date ?? '')} · ${String(item.status ?? '')}`, href: '/attendance', status: String(item.status ?? '') }));
+    add(visibleLeaves as unknown as MockRecord[], 'leave', (item) => ({ title: `${String(item.type ?? 'Leave')} request`, description: `${String(item.startDate ?? '')} · ${String(item.status ?? '')}`, href: '/leave', status: String(item.status ?? '') }));
+    add(visiblePayroll, 'payroll', (item) => ({ title: `Payslip · ${String(item.period ?? 'December 2026')}`, description: String(item.status ?? 'READY'), href: '/payroll', status: String(item.status ?? '') }));
+    if (!self) add(lists.candidates ?? [], 'recruitment', (item) => ({ title: `${String(item.firstName ?? '')} ${String(item.lastName ?? '')}`, description: String(item.currentTitle ?? 'Candidate'), href: '/recruitment/candidates', status: String(item.stage ?? '') }));
+    add(visibleProjects, 'projects', (item) => ({ title: String(item.name ?? ''), description: String(item.code ?? item.status ?? ''), href: `/projects/${item.id}`, status: String(item.status ?? '') }));
+    add(visibleTasks, 'projects', (item) => ({ title: String(item.title ?? ''), description: String((item.project as { name?: string } | undefined)?.name ?? 'Task'), href: '/projects/tasks', status: String(item.status ?? '') }));
+    if (!self) add(lists.vendors ?? [], 'vendors', (item) => ({ title: String(item.name ?? ''), description: `${String(item.category ?? '')} · ${String(item.city ?? '')}`, href: '/vendors', status: String(item.status ?? '') }));
+    add(visibleAssets, 'assets', (item) => ({ title: String(item.name ?? ''), description: String(item.assetTag ?? ''), href: '/assets', status: String(item.status ?? '') }));
+    const page = Number(new URL(path, 'https://prototype.invalid').searchParams.get('page') ?? '1') || 1;
+    const limit = Number(new URL(path, 'https://prototype.invalid').searchParams.get('limit') ?? '10') || 10;
+    return json({ items: rows.slice((page - 1) * limit, page * limit), total: rows.length, page, limit, hasMore: page * limit < rows.length });
+  }
+  if (path === '/notifications' || path.startsWith('/notifications?')) {
+    const self = demoEmployeeRecord();
+    return json(self ? [
+      { id: 'notice-self-attendance', title: 'Attendance reminder', message: 'Remember to check out at the end of your shift.', createdAt: new Date().toISOString(), read: false },
+      { id: 'notice-self-leave', title: 'Leave balance updated', message: 'Your current leave balances are ready to review.', createdAt: new Date(Date.now() - 3600000).toISOString(), read: true },
+    ] : notifications);
+  }
   if (path === '/engagement' || path.startsWith('/engagement?')) return json({ data: lists.announcements.map((post) => ({ id: post.id, type: 'ANNOUNCEMENT', status: 'PUBLISHED', title: post.title, content: post.body, createdAt: post.createdAt, createdBy: { firstName: 'Ananya', lastName: 'Iyer' } })), birthdays: [{ id: 'birthday-1', employeeName: 'Aarav Sharma', department: 'Engineering', date: '2026-12-22', daysUntil: 5 }], meta: { page: 1, pageSize: 5, total: 1, totalPages: 1 } });
   if (path.startsWith('/engagement/audience-options')) return json({ employees, departments, designations: employees.map((employee) => ({ id: employee.designation.id, name: employee.designation.name, department: employee.department })), roles: [{ id: 'role-employee', key: 'employee', name: 'Employee' }, { id: 'role-hr', key: 'hr_manager', name: 'HR Manager' }] });
   if (path.includes('/organization/languages')) return json([{ code: 'en', name: 'English' }, { code: 'hi', name: 'Hindi' }]);
@@ -157,6 +190,29 @@ function responseFor(pathname: string, init: RequestInit) {
       return json(clone(ownTasks));
     }
     return json(key === 'projects' ? { items: clone(value), projects: clone(value), total: value.length } : clone(value));
+  }
+  if (path.includes('/performance')) {
+    const route = new URL(path, 'https://prototype.invalid').pathname;
+    const self = demoEmployeeRecord();
+    const all = lists.performance ?? [];
+    const visible = all.filter((record) => !self || (record as { employeeProfile?: { id?: string } }).employeeProfile?.id === self.id);
+    const id = route.split('/').filter(Boolean).at(-1);
+    if (method === 'GET' && id && id !== 'performance') {
+      const item = visible.find((record) => record.id === id);
+      return item ? json(clone(item)) : json({ message: 'Review not found.' }, 404);
+    }
+    if (method === 'PATCH' && id && id !== 'performance' && !self) {
+      const index = all.findIndex((record) => record.id === id);
+      if (index >= 0) { all[index] = { ...all[index], ...body }; return json(clone(all[index])); }
+      return json({ message: 'Review not found.' }, 404);
+    }
+    if (method === 'POST' && !self) {
+      const employee = employees.find((record) => record.id === body.employeeId) ?? employees[1]!;
+      const created = { id: `review-demo-${Date.now()}`, employeeProfile: employee, cycle: String(body.cycle ?? '2026 Annual Review'), status: 'NOT_STARTED', rating: Number(body.rating ?? 0), goals: Number(body.goals ?? 3), updatedAt: new Date().toISOString().slice(0, 10) };
+      all.unshift(created);
+      return json(created, 201);
+    }
+    return json({ items: clone(visible), total: visible.length });
   }
   if (path.includes('/reports')) { const self = demoEmployeeRecord(); const rows = self ? [self] : employees; return json({ employees: rows.length, headcount: rows.length, attendance: self ? 100 : 87.5, departments: self ? [{ ...self.department, count: 1 }] : departments.map((d) => ({ ...d, count: 3 })), data: rows.map((employee) => self ? { employeeId: employee.employeeId, department: employee.department, employmentStatus: employee.employmentStatus } : employee) }); }
   if (path.includes('/email-management/templates')) return json(lists['email-templates']);

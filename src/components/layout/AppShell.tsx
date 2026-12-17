@@ -118,6 +118,7 @@ export function AppShell({
     if (pathname === '/vendors' || pathname.startsWith('/vendors/')) return ['vendors.view'];
     if (pathname === '/projects' || pathname.startsWith('/projects/')) return ['projects.view', 'projects.manage'];
     if (pathname.startsWith('/training')) return ['training.self', 'training.manage'];
+    if (pathname.startsWith('/performance')) return ['performance.self', 'performance.view', 'performance.manage'];
     if (pathname.startsWith('/helpdesk')) return ['helpdesk.self', 'helpdesk.manage'];
     if (pathname.startsWith('/assets')) return ['assets.self', 'assets.manage'];
     if (pathname.startsWith('/ai/chat')) return ['ai.chat'];
@@ -131,6 +132,7 @@ export function AppShell({
         : pathname.startsWith('/training') ? 'training-development'
           : pathname.startsWith('/helpdesk') ? 'employee-helpdesk'
             : pathname.startsWith('/assets') ? 'asset-management'
+      : pathname.startsWith('/performance') ? 'performance'
               : pathname === '/reports' ? 'reports'
                 : null;
   const accountAccessDenied = pathname.startsWith('/settings/account-access') && user?.role !== 'org_admin' && user?.role !== 'hr_manager';
@@ -173,7 +175,7 @@ export function AppShell({
   );
   const routeIsDenied = routeDenied || lifecyclePermissionDenied || lifecyclePlanDenied || engagementPlanDenied || engagementRoleDenied;
   const roleHome = user?.role === 'employee' ? '/employee/dashboard' : user?.role === 'hr_manager' ? '/hr/dashboard' : user?.role === 'platform_admin' ? '/platform' : '/dashboard';
-  const employeeRouteAllowed = ['/employee', '/attendance', '/leave', '/payroll', '/documents', '/projects', '/assets', '/helpdesk', '/training', '/engagement', '/notifications', '/profile', '/search', '/policies'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+  const employeeRouteAllowed = ['/employee', '/attendance', '/leave', '/payroll', '/documents', '/projects', '/assets', '/helpdesk', '/training', '/performance', '/engagement', '/notifications', '/profile', '/search', '/policies'].some((base) => pathname === base || pathname.startsWith(`${base}/`));
   const roleRouteDenied = Boolean(user && (user.role === 'employee' && !employeeRouteAllowed || user.role === 'hr_manager' && (pathname.startsWith('/platform') || pathname.startsWith('/subscription') || pathname.startsWith('/settings') || pathname.startsWith('/organization'))));
 
   useEffect(() => {
