@@ -1,6 +1,6 @@
 # HRM Static Prototype
 
-Standalone frontend copy of People Pilot HRM. This project runs without an API, database, authentication service, or backend environment variables. Demo sign-in and business data are simulated in browser memory.
+Standalone frontend copy of People Pilot HRM. This project runs without an API, database, authentication service, or backend environment variables. Demo sign-in and business data are simulated in the browser and saved to local storage on this device.
 
 ## Run
 
@@ -17,10 +17,10 @@ Demo sign-in accepts any valid email and any non-empty password. Use the role bu
 
 - `src/app/` keeps the source HRM App Router pages and routes.
 - `src/lib/prototype-data.ts` contains the shared Indian-company fixtures.
-- `src/lib/prototype-api.ts` provides local in-memory response simulation for legacy screens.
+- `src/lib/prototype-api.ts` provides local response simulation and browser persistence for demo changes.
 - `public/` contains the copied frontend assets.
 
-All changes reset on reload. This is a visual and interaction prototype only; it does not send email, upload files, process payments, or persist business data.
+Business-data changes persist across reloads in the current browser. Use the browser's site data controls to clear the demo and restore the original fixtures. This is a visual and interaction prototype only; it does not send email, upload files to a server, or process real payments.
 
 ## Static hosting
 

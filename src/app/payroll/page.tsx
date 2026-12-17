@@ -164,14 +164,15 @@ export default function PayrollPage() {
           : Promise.resolve({ data: [] }),
       ]);
       setDashboard(dashboardBody as Dashboard);
-      setPeriods(periodBody as Period[]);
-      setStructures(structureBody as Structure[]);
-      setComponents(componentBody as Component[]);
+      const periodList = Array.isArray(periodBody) ? periodBody as Period[] : [];
+      setPeriods(periodList);
+      setStructures(Array.isArray(structureBody) ? structureBody as Structure[] : []);
+      setComponents(Array.isArray(componentBody) ? componentBody as Component[] : []);
       const employeePage = employeeBody as { data: Employee[]; meta?: { totalPages?: number } };
+      const employeeRows = Array.isArray(employeePage.data) ? employeePage.data : [];
       const remainingEmployeePages = await Promise.all(Array.from({ length: Math.max(0, (employeePage.meta?.totalPages ?? 1) - 1) }, (_, index) => jsonRequest(`/employees?page=${index + 2}&pageSize=100`) as Promise<{ data: Employee[] }>));
-      setEmployees([...employeePage.data, ...remainingEmployeePages.flatMap((page) => page.data)]);
-      setAssignments(assignmentBody as Assignment[]);
-      const periodList = periodBody as Period[];
+      setEmployees([...employeeRows, ...remainingEmployeePages.flatMap((page) => Array.isArray(page.data) ? page.data : [])]);
+      setAssignments(Array.isArray(assignmentBody) ? assignmentBody as Assignment[] : []);
       const history = await Promise.all(periodList.slice(0, 6).map((period) => jsonRequest(`/payroll/periods/${period.id}/summary`).catch(() => null)));
       setHistoricalSummaries(history.filter((item): item is PeriodSummary => Boolean(item)));
       const latestPeriod = periodList.find((period) => period.status === 'FINALIZED')

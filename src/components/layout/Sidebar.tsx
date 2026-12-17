@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { AuthUser } from '@/lib/auth';
 import { DashboardBrandLogo } from '@/components/branding/DashboardBrandLogo';
 import { BrandMark } from '@/components/branding/BrandLogo';
+import { Avatar } from '@/components/ui/Avatar';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useTheme } from '@/app/theme-provider';
 import { apiFetch } from '@/lib/http';
@@ -220,14 +221,9 @@ export function Sidebar({
                     ? `${user.firstName} ${user.lastName}`.trim()
                     : user.email.split('@')[0]
                   : null;
-                const initials = displayName
-                  ? displayName.split(' ').map((p) => p.charAt(0)).join('').slice(0, 2).toUpperCase()
-                  : '?';
                 return (
                   <>
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white ${collapsed ? 'md:hidden' : ''}`}>
-                      {initials}
-                  </span>
+                  <Avatar name={displayName ?? 'User'} src={user?.avatarUrl} userId={user?.id} size="md" className={`${collapsed ? 'md:hidden' : ''}`} />
                   <div className={`min-w-0 flex-1 ${collapsed ? 'md:hidden' : ''}`}>
                         <p className="truncate text-sm font-medium text-white">{displayName ?? 'Not signed in'}</p>
                         <p className="truncate text-xs text-slate-400">{user?.role ?? 'Guest'}</p>

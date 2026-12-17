@@ -18,7 +18,7 @@ const employeeRows: Array<[string, string, string, string, string, string, numbe
 export const employees = employeeRows.map(([employeeId, firstName, lastName, departmentName, designationName, city, salary], i) => ({
   id: `employee-${i + 1}`, employeeId, firstName, lastName, email: `${String(firstName).toLowerCase()}.${String(lastName).toLowerCase()}@suryatech.in`, phone: `+91 98${String(10000000 + i * 73191).slice(0, 8)}`,
   department: { id: departments.find((d) => d.name === departmentName)?.id, name: departmentName }, designation: { id: `designation-${i + 1}`, name: designationName }, branch: { id: `branch-${city}`, name: city }, employmentType: 'FULL_TIME', employmentStatus: 'ACTIVE', status: 'ACTIVE', hireDate: `202${i % 5}-${String((i % 12) + 1).padStart(2, '0')}-15`, joiningDate: `202${i % 5}-${String((i % 12) + 1).padStart(2, '0')}-15`, salary, annualSalary: salary * 12,
-  user: { id: `user-${i + 1}`, firstName, lastName, email: `${String(firstName).toLowerCase()}.${String(lastName).toLowerCase()}@suryatech.in`, avatarUrl: null }, name: `${firstName} ${lastName}`, manager: i ? 'Ananya Iyer' : null,
+  user: { id: `user-${i + 1}`, firstName, lastName, email: `${String(firstName).toLowerCase()}.${String(lastName).toLowerCase()}@suryatech.in`, avatarUrl: i === 0 ? '/avatars/employee-aarav.jpeg' : i === 1 ? '/avatars/org-admin-ananya.jpeg' : i === 13 ? '/avatars/hr-manager-aditi.jpeg' : null }, name: `${firstName} ${lastName}`, manager: i ? 'Ananya Iyer' : null,
 }));
 export const attendance = employees.slice(0, 30).map((employee, i) => ({ id: `attendance-${i}`, date: new Date().toISOString().slice(0,10), status: i % 11 === 0 ? 'LATE' : 'PRESENT', checkInAt: `2026-12-17T0${8 + (i % 2)}:1${i % 10}:00.000Z`, checkOutAt: null, lateMinutes: i % 11 === 0 ? 12 : 0, employeeProfile: employee }));
 export const leaveRequests = [
@@ -38,12 +38,18 @@ export const projects = [
   { id: 'project-2', name: 'India Payroll Readiness', description: 'Prepare the January payroll cycle.', status: 'IN_PROGRESS', progress: 42, dueDate: '2027-01-25', tasks: [] },
   ...['Campus Hiring 2027','HR Policy Refresh','Bengaluru Office Move','Sales Enablement Q1','Learning Week India','People Analytics Rollout','Asset Audit FY27','Customer Care Playbook'].map((name, i) => ({ id: `project-${i + 3}`, name, description: `Coordinate the ${name.toLowerCase()} initiative across India teams.`, status: i % 3 === 0 ? 'PLANNING' : 'IN_PROGRESS', progress: 15 + i * 8, dueDate: `2027-0${(i % 5) + 1}-20`, tasks: [] })),
 ];
+export const shifts = [
+  { id: 'shift-standard', name: 'Standard Day', startTime: '09:00', endTime: '18:00', gracePeriodMinutes: 10, breakMinutes: 60, workdays: [1, 2, 3, 4, 5], isActive: true },
+  { id: 'shift-support', name: 'Customer Support Evening', startTime: '13:00', endTime: '22:00', gracePeriodMinutes: 10, breakMinutes: 60, workdays: [1, 2, 3, 4, 5], isActive: true },
+  { id: 'shift-weekend', name: 'Weekend Operations', startTime: '10:00', endTime: '19:00', gracePeriodMinutes: 5, breakMinutes: 45, workdays: [0, 6], isActive: true },
+];
 export const notifications = [
   { id: 'notice-1', title: 'Payroll review due', message: 'December payroll is ready for review.', createdAt: new Date().toISOString(), read: false },
   { id: 'notice-2', title: 'Leave request received', message: 'Diya Reddy submitted a leave request.', createdAt: new Date().toISOString(), read: false },
 ];
 export const mockLists: Record<string, unknown[]> = {
-  employees, 'employee-profiles': employees, departments, attendance, 'attendance-records': attendance,
+  employees, 'employee-profiles': employees, departments, attendance, 'attendance-records': attendance, shifts,
+  'shift-assignments': employees.slice(0, 6).map((employee, i) => ({ id: `shift-assignment-${i + 1}`, effectiveFrom: '2026-12-01', effectiveTo: null, shift: shifts[i % 2]!, employeeProfile: employee, department: employee.department })),
   leaves: leaveRequests, 'leave-requests': leaveRequests, applications: candidates.map((candidate, i) => ({ id: `application-${i + 1}`, candidate, job: { title: 'Software Engineer' }, jobOpening: { title: i === 1 ? 'Product Designer' : 'Senior Software Engineer' }, status: candidate.stage, stage: candidate.stage, appliedAt: '2026-12-12', hasResume: true })), candidates,
   'job-openings': [{ id: 'job-1', title: 'Senior Software Engineer', department: 'Engineering', location: 'Bengaluru', status: 'PUBLISHED', openings: 2 }, { id: 'job-2', title: 'People Operations Associate', department: 'Human Resources', location: 'Mumbai', status: 'OPEN', openings: 1 }],
   projects: projects.map((project, index) => ({ ...project, code: `STI-PROJ-${String(index + 1).padStart(4,'0')}`, priority: index % 2 ? 'MEDIUM' : 'HIGH', manager: employees[(index % employees.length)].user, members: [{ user: employees[(index % employees.length)].user }], estimatedHours: 120, taskCount: 12, completedCount: index ? 5 : 8 })), tasks: Array.from({ length: 24 }, (_, i) => ({ id: `task-${i + 1}`, title: ['Review onboarding checklist','Validate salary components','Schedule candidate panel','Publish learning calendar','Audit assigned laptops','Prepare branch attendance report'][i % 6], status: ['IN_PROGRESS','TODO','COMPLETED'][i % 3], priority: ['HIGH','MEDIUM','LOW'][i % 3], projectId: `project-${(i % projects.length) + 1}`, project: { id: `project-${(i % projects.length) + 1}`, name: projects[i % projects.length]!.name }, dueDate: `2026-12-${String(18 + (i % 12)).padStart(2,'0')}`, assignees: [employees[i % employees.length]] })),

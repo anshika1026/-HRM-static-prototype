@@ -134,10 +134,10 @@ const [isMenuOpen, setIsMenuOpen] = useState(false);
               Complete Onboarding
             </Button>
             <hr className="my-4 border-t border-slate-200" />
-            <Button size="sm" onClick={() => router.push('/organization/settings')}>
+            <Button size="sm" onClick={() => router.push('/settings')}>
               Organization Settings
             </Button>
-            <Button size="sm" onClick={() => router.push('/billing')}>
+            <Button size="sm" onClick={() => router.push('/subscription')}>
               Billing Information
             </Button>
           </div>

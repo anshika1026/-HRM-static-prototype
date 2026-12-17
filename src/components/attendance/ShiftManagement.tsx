@@ -11,6 +11,14 @@ type Employee = { id: string; employeeId: string; user: { firstName: string; las
 type Department = { id: string; name: string };
 type Assignment = { id: string; effectiveFrom: string; effectiveTo: string | null; shift: { name: string; startTime: string; endTime: string; isActive: boolean }; employeeProfile: { employeeId: string; user: { firstName: string; lastName: string } } | null; department: Department | null };
 const blank = { name: '', startTime: '09:00', endTime: '17:00', gracePeriodMinutes: 0, breakMinutes: 0, workdays: [1, 2, 3, 4, 5] as number[] };
+function rowsOf<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (value && typeof value === 'object') {
+    const response = value as { data?: unknown; items?: unknown; shifts?: unknown; assignments?: unknown };
+    for (const rows of [response.data, response.items, response.shifts, response.assignments]) if (Array.isArray(rows)) return rows as T[];
+  }
+  return [];
+}
 
 export function ShiftManagement() {
   const [shifts, setShifts] = useState<Shift[]>([]); const [employees, setEmployees] = useState<Employee[]>([]); const [departments, setDepartments] = useState<Department[]>([]);
@@ -19,8 +27,9 @@ export function ShiftManagement() {
   const [assignmentTarget, setAssignmentTarget] = useState<'employee'|'department'>('employee'); const [employeeId, setEmployeeId] = useState(''); const [departmentId, setDepartmentId] = useState(''); const [shiftId, setShiftId] = useState(''); const [effectiveFrom, setEffectiveFrom] = useState(localDateInputValue());
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const refresh = useCallback(async () => {
-    const [shiftRows, employeeResponse, assignmentRows, departmentRows] = await Promise.all([fetchShifts(), apiFetch('/employees?page=1&pageSize=100').then((response) => response.json()), apiFetch('/attendance/shift-assignments').then((response) => response.json()), fetchDepartments()]);
-    setShifts(shiftRows); setEmployees((employeeResponse.data ?? []) as Employee[]); setAssignments(assignmentRows as Assignment[]); setDepartments(departmentRows);
+    const [shiftResponse, employeeResponse, assignmentResponse, departmentRows] = await Promise.all([fetchShifts(), apiFetch('/employees?page=1&pageSize=100').then((response) => response.json()), apiFetch('/attendance/shift-assignments').then((response) => response.json()), fetchDepartments()]);
+    const shiftRows = rowsOf<Shift>(shiftResponse);
+    setShifts(shiftRows); setEmployees(rowsOf<Employee>(employeeResponse)); setAssignments(rowsOf<Assignment>(assignmentResponse)); setDepartments(Array.isArray(departmentRows) ? departmentRows : []);
     setShiftId((current) => current || shiftRows.find((item) => item.isActive)?.id || '');
   }, []);
   useEffect(() => { void refresh().catch((cause) => setError(cause instanceof Error ? cause.message : 'Shift data could not be loaded.')); }, [refresh]);

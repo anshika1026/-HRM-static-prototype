@@ -16,7 +16,8 @@ export default function EmployeeDocumentsList() {
     setLoading(true); setError('');
     try {
       const query = new URLSearchParams({ page: String(page), limit: '20', completion }); if (search.trim()) query.set('search', search.trim());
-      setResult(await readApi<Listing>(await apiFetch(`/documents/employees?${query}`)));
+      const response = await readApi<Partial<Listing>>(await apiFetch(`/documents/employees?${query}`));
+      setResult({ items: Array.isArray(response.items) ? response.items : [], page: response.page ?? page, limit: response.limit ?? 20, total: response.total ?? 0, pages: response.pages ?? 0 });
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load employee documents.'); }
     finally { setLoading(false); }
   }, [page, search, completion]);

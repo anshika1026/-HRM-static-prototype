@@ -69,9 +69,9 @@ export default function VendorsPage() {
     try {
       const [listResponse, statsResponse] = await Promise.all([apiFetch(`/vendors?${queryString}`), apiFetch('/vendors/stats')]);
       const [list, summary] = await Promise.all([readJson<{ items: Vendor[]; total: number }>(listResponse), readJson<Stats>(statsResponse)]);
-      setItems(list.items);
+      setItems(Array.isArray(list.items) ? list.items : []);
       setTotal(list.total);
-      setStats(summary);
+      setStats({ total: summary.total ?? 0, active: summary.active ?? 0, inactive: summary.inactive ?? 0, pending: summary.pending ?? 0, onHold: summary.onHold ?? 0, categories: Array.isArray(summary.categories) ? summary.categories : [] });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load vendors.');
     } finally {

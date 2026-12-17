@@ -8,7 +8,8 @@ import * as A from '@/lib/attendance';
 type Action = 'PUNCH_IN' | 'PUNCH_OUT';
 
 function employeeName(employee: A.AdminAttendanceEmployee) {
-  return `${employee.user.firstName} ${employee.user.lastName}`.trim();
+  const user = employee?.user;
+  return `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || employee?.employeeId || 'Employee';
 }
 
 function stateFor(record: A.AttendanceRecord | null) {
@@ -47,9 +48,10 @@ export function AttendanceAdminActions({ canManage }: { canManage: boolean }) {
     setLoading(true); setError('');
     try {
       const next = await A.fetchAdminAttendanceRoster({ date: date || undefined, departmentId: departmentId || undefined, search: appliedSearch || undefined, page, pageSize: 100 });
-      setRoster(next);
-      if (!date) setDate(next.organizationDate);
-      if (!employeeId || !next.data.some((employee) => employee.id === employeeId)) setEmployeeId(next.data[0]?.id ?? '');
+      const safeRoster = { ...next, data: Array.isArray(next.data) ? next.data.filter((employee) => Boolean(employee?.id)) : [] };
+      setRoster(safeRoster);
+      if (!date) setDate(safeRoster.organizationDate);
+      if (!employeeId || !safeRoster.data.some((employee) => employee.id === employeeId)) setEmployeeId(safeRoster.data[0]?.id ?? '');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Attendance roster could not be loaded.'); }
     finally { setLoading(false); }
   }, [date, departmentId, appliedSearch, page, employeeId]);

@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Image from 'next/image';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { GlobalSearch } from './GlobalSearch';
 import { Notifications } from './Notifications';
 import { ProfileMenu } from './ProfileMenu';
 import { AuthUser } from '@/lib/auth';
 import { IconMenu, IconSun, IconMoon, IconSearch, IconX } from '@/components/ui/icons';
-import { API_BASE_URL, apiFetch } from '@/lib/http';
-import { PrivateImage } from '@/components/PrivateImage';
+import { apiFetch } from '@/lib/http';
 import { DashboardBrandLogo } from '@/components/branding/DashboardBrandLogo';
 import Link from 'next/link';
 import { useLocale } from '@/components/providers/LocaleProvider';
@@ -35,7 +35,7 @@ export function Topbar({
   const [toasts, setToasts] = useState<StoredNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [notificationError, setNotificationError] = useState('');
-  const [hasOrganizationLogo, setHasOrganizationLogo] = useState(false);
+  const [organizationLogo, setOrganizationLogo] = useState<string | null>(null);
   const [organizationName, setOrganizationName] = useState(user?.organization?.name ?? '');
   useEffect(() => {
     const openSearch = (event: KeyboardEvent) => {
@@ -50,14 +50,19 @@ export function Topbar({
   useEffect(() => {
     let active = true;
     setOrganizationName(user?.organization?.name ?? '');
-    if (!user?.organization?.id) { setHasOrganizationLogo(false); return; }
-    void apiFetch('/settings/organization/logo').then((response) => { if (active) setHasOrganizationLogo(response.ok); }).catch(() => { if (active) setHasOrganizationLogo(false); });
+    if (!user?.organization?.id) { setOrganizationLogo(null); return; }
+    void apiFetch('/settings/organization').then(async (response) => {
+      if (!response.ok) return;
+      const settings = await response.json() as { companyLogoRef?: string | null };
+      const value = settings.companyLogoRef;
+      if (active) setOrganizationLogo(value?.startsWith('company-logo:') ? value.slice('company-logo:'.length) : null);
+    }).catch(() => { if (active) setOrganizationLogo(null); });
     void apiFetch('/settings/organization').then(async (response) => {
       if (!response.ok) return;
       const settings = await response.json() as { companyName?: string };
       if (active && typeof settings.companyName === 'string' && settings.companyName.trim()) setOrganizationName(settings.companyName.trim());
     }).catch(() => undefined);
-    const updateLogo = (event: Event) => setHasOrganizationLogo(Boolean((event as CustomEvent<string | null>).detail));
+    const updateLogo = (event: Event) => setOrganizationLogo((event as CustomEvent<string | null>).detail);
     window.addEventListener('company-logo-updated', updateLogo);
     return () => { active = false; window.removeEventListener('company-logo-updated', updateLogo); };
   }, [user?.organization?.id, user?.organization?.name]);
@@ -97,8 +102,8 @@ export function Topbar({
         </button>
 
         {user?.organization && <div className="flex min-w-0 shrink-0 items-center gap-2" aria-label={`${organizationName || user.organization.name} workspace`}>
-          {hasOrganizationLogo
-            ? <PrivateImage src={`${API_BASE_URL}/settings/organization/logo`} alt="" className="h-8 w-8 rounded-md object-contain" />
+          {organizationLogo
+            ? <Image src={organizationLogo} alt="" width={32} height={32} unoptimized className="h-8 w-8 rounded-md object-contain" />
             : <DashboardBrandLogo user={user} className="h-6 w-20" />}
           <span title={organizationName || user.organization.name} className="hidden max-w-[28vw] truncate text-sm font-semibold text-foreground sm:block xl:max-w-96">{organizationName || user.organization.name}</span>
         </div>}

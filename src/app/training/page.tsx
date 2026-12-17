@@ -59,10 +59,10 @@ export default function TrainingPage() {
         const [courseRows, enrollmentRows, managementOptions] = await Promise.all([
           request<Program[]>('/training/management'), request<ManagementEnrollment[]>('/training/management/enrollments'), request<Options>('/training/management/options'),
         ]);
-        setPrograms(courseRows); setEnrollments(enrollmentRows); setOptions(managementOptions);
+        setPrograms(Array.isArray(courseRows) ? courseRows : []); setEnrollments(Array.isArray(enrollmentRows) ? enrollmentRows : []); setOptions({ departments: Array.isArray(managementOptions?.departments) ? managementOptions.departments : [], employees: Array.isArray(managementOptions?.employees) ? managementOptions.employees : [] });
       } else {
         const [mine, courses] = await Promise.all([request<Enrollment[]>('/training/me'), request<CatalogCourse[]>('/training/catalog')]);
-        setAssigned(mine); setCatalog(courses);
+        setAssigned(Array.isArray(mine) ? mine : []); setCatalog(Array.isArray(courses) ? courses : []);
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Training information could not be loaded.'); }
     finally { setLoading(false); }

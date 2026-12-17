@@ -111,12 +111,13 @@ export default function EmployeeLifecyclePage() {
             lifecycleApi<LifecycleTemplate[]>("/lifecycle/templates"),
           ]);
           setEmployees(staff);
-          setTemplates(workflowTemplates);
+          setTemplates(Array.isArray(workflowTemplates) ? workflowTemplates : []);
         }
       } else if (user.permissions.includes("lifecycle.templates.manage")) {
         setCases([]);
         setDashboard(null);
-        setTemplates(await lifecycleApi<LifecycleTemplate[]>("/lifecycle/templates"));
+        const workflowTemplates = await lifecycleApi<LifecycleTemplate[]>("/lifecycle/templates");
+        setTemplates(Array.isArray(workflowTemplates) ? workflowTemplates : []);
       }
     } catch (caught) {
       setError(

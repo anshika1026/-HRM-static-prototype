@@ -25,8 +25,8 @@ export default function LeavePage() {
           L.fetchBalances({ pageSize: 50 }),
           L.fetchApplications({ page: 1, pageSize: 5 }),
         ]);
-        setBalances(bals.data);
-        setApplications(apps.data);
+        setBalances(Array.isArray(bals.data) ? bals.data : []);
+        setApplications(Array.isArray(apps.data) ? apps.data : []);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to load leave data';
         if (msg.toLowerCase().includes('unauth') || msg.toLowerCase().includes('invalid token')) {
