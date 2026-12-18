@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { fetchMe, login, demoLogin, AuthError, requestPasswordReset, type DemoRoleKey } from '@/lib/auth';
 import * as P from '@/lib/platform';
 import { BrandLogo } from '@/components/branding/BrandLogo';
+import { ORGANIZATION_BRAND } from '@/lib/organization-brand';
 import { API_BASE_URL } from '@/lib/http';
 import { LOGIN_PASSWORD_MAX_LENGTH } from '@/lib/login-request';
 
@@ -118,7 +119,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-[#F7F8FA] text-slate-900 lg:grid lg:h-dvh lg:grid-cols-2 lg:overflow-hidden">
-      <section className="relative order-1 isolate flex min-h-0 flex-col overflow-hidden bg-[#061D3B] px-5 py-3 text-white sm:px-8 sm:py-4 lg:order-1 lg:min-h-0 lg:px-7 lg:py-3 xl:px-9" aria-label="People Pilot platform overview">
+      <section className="relative order-1 isolate flex min-h-0 flex-col overflow-hidden bg-[#061D3B] px-5 py-3 text-white sm:px-8 sm:py-4 lg:order-1 lg:min-h-0 lg:px-7 lg:py-3 xl:px-9" aria-label={`${ORGANIZATION_BRAND.name} platform overview`}>
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
           <div className="login-glow absolute -left-24 top-24 h-72 w-72 rounded-full bg-amber-400/30 blur-[90px]" />
           <div className="login-glow login-glow-delay absolute -right-16 top-1/3 h-80 w-80 rounded-full bg-amber-400/20 blur-[100px]" />
@@ -135,7 +136,7 @@ export default function LoginPage() {
           <h1 className="max-w-[610px] text-[21px] font-semibold leading-[1.08] tracking-[-.04em] sm:text-3xl xl:text-4xl">All-in-One HRM for <span className="bg-gradient-to-r from-amber-300 to-orange-400 bg-clip-text text-transparent">Modern Teams</span></h1>
           <p className="mt-1 max-w-[560px] text-xs leading-[18px] text-slate-200/90 sm:mt-2 sm:text-sm sm:leading-6">Manage your people, attendance, leaves, payroll and more — in one powerful platform.</p>
 
-          <div className="dashboard-float relative mx-auto mt-3 hidden w-full max-w-[710px] rounded-[22px] border border-white/20 bg-white/[0.12] p-2 shadow-[0_35px_90px_rgba(8,6,35,.38)] backdrop-blur-xl sm:p-2.5 lg:block lg:mt-3" aria-label="People Pilot dashboard preview">
+          <div className="dashboard-float relative mx-auto mt-3 hidden w-full max-w-[710px] rounded-[22px] border border-white/20 bg-white/[0.12] p-2 shadow-[0_35px_90px_rgba(8,6,35,.38)] backdrop-blur-xl sm:p-2.5 lg:block lg:mt-3" aria-label={`${ORGANIZATION_BRAND.shortName} dashboard preview`}>
             <div className="overflow-hidden rounded-[15px] border border-white/70 bg-[#fafaff] text-slate-800 shadow-2xl">
               <div className="flex h-[300px] sm:h-[330px] lg:h-[330px]">
                 <aside className="hidden w-[138px] shrink-0 flex-col bg-[#061D3B] p-3 text-white sm:flex">
@@ -167,7 +168,7 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className="relative order-2 flex min-h-0 items-center justify-center overflow-y-auto bg-[#F7F8FA] px-4 py-3 sm:px-8 sm:py-4 lg:order-2 lg:min-h-0 lg:px-6 lg:py-3 xl:px-9" aria-label={view === 'login' ? 'Sign in to People Pilot' : 'Request a password reset'}>
+      <section className="relative order-2 flex min-h-0 items-center justify-center overflow-y-auto bg-[#F7F8FA] px-4 py-3 sm:px-8 sm:py-4 lg:order-2 lg:min-h-0 lg:px-6 lg:py-3 xl:px-9" aria-label={view === 'login' ? `Sign in to ${ORGANIZATION_BRAND.shortName}` : 'Request a password reset'}>
         <div key={view} className="login-enter relative w-full max-w-[430px] rounded-[20px] border border-slate-100 bg-white px-4 py-4 shadow-[0_24px_70px_rgba(18,31,61,.10)] sm:rounded-[22px] sm:px-7 sm:py-6 xl:px-8">
           <div className="mb-3 sm:mb-5">
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-[.18em] text-amber-600 sm:mb-3 sm:text-xs">Your people, in sync</p>

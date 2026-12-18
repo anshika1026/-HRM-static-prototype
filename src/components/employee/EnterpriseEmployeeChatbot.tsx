@@ -34,7 +34,7 @@ async function readError(response: Response, fallback: string) {
       AI_CREDENTIAL_ENCRYPTION_NOT_CONFIGURED: 'Secure AI key storage is not configured. Ask an administrator to configure the API server.',
       AI_PROVIDER_CONFIGURATION_INVALID: 'The provider settings were rejected. Check the API endpoint and model.',
       AI_TOKENS_INSUFFICIENT: 'The organization has insufficient Eli tokens. Ask an administrator to add tokens.',
-      AI_TOKEN_PAYMENT_NOT_CONFIGURED: 'Token checkout is not available yet. Contact your People Pilot administrator.',
+      AI_TOKEN_PAYMENT_NOT_CONFIGURED: 'Token checkout is not available yet. Contact your organization administrator.',
       AI_TOKEN_PACKAGES_NOT_CONFIGURED: 'Token packages have not been configured for this account yet.',
     };
     if (messages[code]) return messages[code]!;
@@ -179,8 +179,8 @@ export function EnterpriseEmployeeChatbot() {
     setSettingsBusy(true); setSettingsMessage('Checking token serviceâ€¦');
     try {
       await requestJson('/ai/settings/mode', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'PEOPLE_PILOT_TOKENS' }) });
-      await refreshSettings(); await refreshTokens(); setView('chat'); setSettingsMessage('Eli is ready to use People Pilot AI tokens.');
-    } catch (cause) { setSettingsMessage(cause instanceof Error ? cause.message : 'People Pilot tokens are not available yet.'); }
+      await refreshSettings(); await refreshTokens(); setView('chat'); setSettingsMessage('Eli is ready to use organization AI tokens.');
+    } catch (cause) { setSettingsMessage(cause instanceof Error ? cause.message : 'organization AI tokens are not available yet.'); }
     finally { setSettingsBusy(false); }
   };
 
@@ -208,7 +208,7 @@ export function EnterpriseEmployeeChatbot() {
     catch { setError('Could not copy this response. Check browser clipboard permission.'); }
   };
 
-  const welcomeMessage = "Hello! I'm Eli, the PeoplePilot AI Assistant, powered by MYR. How can I help you today?";
+  const welcomeMessage = "Hello! I'm Eli, the Eli AI Assistant for Suryatech Industries. How can I help you today?";
   const clearConversation = () => { setMessages([{ id: 0, role: 'assistant', content: welcomeMessage, timestamp: new Date().toISOString() }]); setPendingAction(null); setError(''); setLastQuestion(''); };
   const closeEli = () => { setClosing(true); window.setTimeout(() => { setOpen(false); setClosing(false); }, 160); };
   const money = (minor: number, currency: string) => formatCurrency(minor / 100, currency);
@@ -229,9 +229,9 @@ export function EnterpriseEmployeeChatbot() {
           {isAiAdmin && view !== 'chat' ? <section className="eli-view flex min-h-0 flex-1 flex-col overflow-y-auto bg-muted/20 p-4">
             {view !== 'setup' && <button type="button" onClick={() => { setView(settings?.configured ? 'chat' : 'setup'); setSettingsMessage(''); }} className="mb-3 inline-flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"><ChevronLeft className="h-4 w-4"/>Back</button>}
             {view === 'setup' && <>
-              <div className="text-center"><EliMark size="lg"/><h3 className="mt-3 text-lg font-semibold">How would you like to use Eli?</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">PeoplePilot AI Assistant, powered by MYR. Choose how your organization wants to power Eli.</p></div>
+              <div className="text-center"><EliMark size="lg"/><h3 className="mt-3 text-lg font-semibold">How would you like to use Eli?</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Eli AI Assistant for Suryatech Industries. Choose how your organization wants to power Eli.</p></div>
               <button type="button" onClick={() => { setView('byok'); setSettingsMessage(''); }} className="mt-5 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-orange-300 hover:shadow-md"><span className="flex items-center gap-2 text-sm font-semibold"><Key className="h-4 w-4 text-orange-600"/>Use Your Own API Key</span><span className="mt-2 block text-xs leading-5 text-muted-foreground">Connect your own AI provider API key. Your organization will use its configured provider for AI responses.</span><span className="mt-3 inline-flex rounded-lg bg-orange-700 px-3 py-2 text-xs font-semibold text-white">Connect API Key</span></button>
-              <button type="button" onClick={() => { setView('tokens'); setSettingsMessage(''); void refreshTokens(); }} className="mt-3 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-orange-300 hover:shadow-md"><span className="flex items-center gap-2 text-sm font-semibold"><CreditCard className="h-4 w-4 text-orange-600"/>Use People Pilot AI Tokens</span><span className="mt-2 block text-xs leading-5 text-muted-foreground">Purchase AI tokens from People Pilot and use Eli without managing your own provider credentials.</span><span className="mt-3 inline-flex rounded-lg bg-orange-700 px-3 py-2 text-xs font-semibold text-white">Buy AI Tokens</span></button>
+              <button type="button" onClick={() => { setView('tokens'); setSettingsMessage(''); void refreshTokens(); }} className="mt-3 rounded-2xl border border-border bg-card p-4 text-left transition hover:border-orange-300 hover:shadow-md"><span className="flex items-center gap-2 text-sm font-semibold"><CreditCard className="h-4 w-4 text-orange-600"/>Use Organization AI tokens</span><span className="mt-2 block text-xs leading-5 text-muted-foreground">Purchase AI tokens from your organization and use Eli without managing your own provider credentials.</span><span className="mt-3 inline-flex rounded-lg bg-orange-700 px-3 py-2 text-xs font-semibold text-white">Buy AI Tokens</span></button>
             </>}
 
             {view === 'byok' && <>
@@ -250,12 +250,12 @@ export function EnterpriseEmployeeChatbot() {
               </div>
             </>}
 
-            {view === 'byok' && <button type="button" onClick={() => { setView('tokens'); setSettingsMessage(''); void refreshTokens(); }} className="mt-4 w-fit text-xs font-semibold text-orange-700 underline dark:text-orange-300">Use or manage People Pilot AI Tokens</button>}
+            {view === 'byok' && <button type="button" onClick={() => { setView('tokens'); setSettingsMessage(''); void refreshTokens(); }} className="mt-4 w-fit text-xs font-semibold text-orange-700 underline dark:text-orange-300">Use or manage Organization AI tokens</button>}
 
             {view === 'tokens' && <>
-              <div className="flex items-start gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-200"><CreditCard className="h-5 w-5"/></span><div><h3 className="text-lg font-semibold">People Pilot AI Tokens</h3><p className="text-xs text-muted-foreground">Balance: <strong className="text-foreground">{tokenBalance.toLocaleString()}</strong> tokens</p></div></div>
-              {tokenUnavailable && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">{tokenUnavailable.includes('PACKAGES') ? 'Token packages have not been configured yet. Pricing will appear when People Pilot publishes packages.' : 'Token checkout is not configured for this workspace yet.'}</p>}
-              {tokenBalance > 0 && <button type="button" disabled={settingsBusy} onClick={() => void chooseTokenMode()} className="mt-3 w-fit rounded-xl bg-orange-700 px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-50">Use People Pilot AI Tokens</button>}
+              <div className="flex items-start gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-200"><CreditCard className="h-5 w-5"/></span><div><h3 className="text-lg font-semibold">Organization AI tokens</h3><p className="text-xs text-muted-foreground">Balance: <strong className="text-foreground">{tokenBalance.toLocaleString()}</strong> tokens</p></div></div>
+              {tokenUnavailable && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">{tokenUnavailable.includes('PACKAGES') ? 'Token packages have not been configured yet. Pricing will appear when the organization publishes AI token packages.' : 'Token checkout is not configured for this workspace yet.'}</p>}
+              {tokenBalance > 0 && <button type="button" disabled={settingsBusy} onClick={() => void chooseTokenMode()} className="mt-3 w-fit rounded-xl bg-orange-700 px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-50">Use Organization AI tokens</button>}
               {tokenPackages.length > 0 && <div className="mt-4 space-y-2">{tokenPackages.map((item) => <article key={item.key} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3"><div><p className="text-sm font-semibold">{item.name}</p><p className="text-xs text-muted-foreground">{item.tokens.toLocaleString()} tokens</p></div><button type="button" disabled={settingsBusy} onClick={() => void buyTokens(item)} className="rounded-lg bg-orange-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{money(item.amountMinor, item.currency)}</button></article>)}</div>}
               <div className="mt-5"><h4 className="text-xs font-semibold">Recent token activity</h4>{tokenTransactions.length ? <div className="mt-2 space-y-2">{tokenTransactions.slice(0, 8).map((row, index) => <div key={`${row.createdAt}-${index}`} className="flex justify-between gap-2 rounded-lg bg-background px-3 py-2 text-[11px]"><span>{row.kind === 'PURCHASE' ? 'Purchased' : row.kind === 'USAGE' ? 'Eli usage' : row.kind}</span><span className={row.amount > 0 ? 'text-emerald-700' : 'text-muted-foreground'}>{row.amount > 0 ? '+' : ''}{row.amount.toLocaleString()} Â· {new Date(row.createdAt).toLocaleDateString()}</span></div>)}</div> : <p className="mt-2 text-xs text-muted-foreground">No token transactions have been recorded.</p>}</div>
               <div className="mt-4 rounded-xl border border-border bg-card p-3"><h4 className="text-xs font-semibold">Usage and estimated cost</h4>{tokenUsage.length ? <div className="mt-2 space-y-2">{tokenUsage.map((row) => <div key={`${row.provider}-${row.model}-${row.currency ?? 'none'}`} className="text-[11px]"><p className="font-medium">{row.provider} · {row.model}</p><p className="mt-0.5 text-muted-foreground">{row.totalTokens.toLocaleString()} tokens in {row.requestCount.toLocaleString()} requests{row.estimatedRequests ? ` · ${row.estimatedRequests} token count(s) estimated` : ''}</p><p className="text-muted-foreground">{row.estimatedCost === null ? 'Provider pricing is not configured' : `Estimated cost ${row.currency ?? ''} ${row.estimatedCost}`}</p></div>)}</div> : <p className="mt-1 text-xs text-muted-foreground">No AI usage has been recorded for this organization.</p>}</div>

@@ -70,7 +70,7 @@ export default function CheckoutPage() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Checkout failed.'); setBusy(false); }
   }
 
-  return <main className="min-h-screen bg-slate-50 px-5 py-12 text-slate-900"><div className="mx-auto max-w-3xl"><header className="mb-6 rounded-xl bg-sidebar px-5 py-4"><Link href="/" aria-label="People Pilot home"><BrandLogo className="h-11 w-44" /></Link></header>
+  return <main className="min-h-screen bg-slate-50 px-5 py-12 text-slate-900"><div className="mx-auto max-w-3xl"><header className="mb-6 rounded-xl bg-sidebar px-5 py-4"><Link href="/" aria-label="Suryatech home"><BrandLogo className="h-11 w-44" /></Link></header>
     <Link href="/pricing" className="text-sm text-blue-700">← Pricing</Link><h1 className="mt-5 text-3xl font-bold">Start your workspace</h1><p className="mt-2 text-slate-600">Plans and prices are loaded from the HRM catalogue.</p>
     {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
     {products.length === 0 && !error ? <p className="mt-8">Loading available plans…</p> : <form onSubmit={submit} className="mt-8 grid gap-5 rounded-2xl border bg-white p-6 shadow-sm md:grid-cols-2">

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import * as P from '@/lib/platform';
 import { BrandLogo } from '@/components/branding/BrandLogo';
+import { ORGANIZATION_BRAND } from '@/lib/organization-brand';
 import { FooterNotice } from '@/components/layout/FooterNotice';
 
 export default function FeaturesPage() {
@@ -17,7 +18,7 @@ export default function FeaturesPage() {
     <div className="min-h-screen bg-white text-slate-900">
       <header className="border-b border-sidebar-border bg-sidebar text-sidebar-foreground">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <Link href="/" aria-label="People Pilot home"><BrandLogo className="h-11 w-44 rounded-md" /></Link>
+          <Link href="/" aria-label={`${ORGANIZATION_BRAND.shortName} home`}><BrandLogo className="h-11 w-44 rounded-md" /></Link>
           <nav className="hidden gap-6 text-sm font-medium text-slate-200 md:flex">
             <Link href="/" className="hover:text-amber-400">Home</Link>
             <Link href="/features" className="hover:text-amber-400 active">Features</Link>
@@ -39,7 +40,7 @@ export default function FeaturesPage() {
         <div className="text-center mb-12">
           <h2 className="text-3xl font-bold tracking-tight text-slate-900 mb-4">Features</h2>
           <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-            People Pilot provides a comprehensive suite of modules to manage every aspect of your workforce.
+            Suryatech Industries provides a comprehensive suite of modules to manage every aspect of your workforce.
           </p>
         </div>
 

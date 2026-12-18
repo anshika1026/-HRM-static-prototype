@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { AuthUser } from '@/lib/auth';
 import { IconUser, IconChevronDown, IconLogOut, IconMail } from '@/components/ui/icons';
 import { Avatar } from '@/components/ui/Avatar';
+import { ORGANIZATION_BRAND } from '@/lib/organization-brand';
 import { useLocale } from '@/components/providers/LocaleProvider';
 
 export function ProfileMenu({ user, onLogout }: { user?: AuthUser | null; onLogout?: () => void }) {
@@ -50,7 +51,7 @@ export function ProfileMenu({ user, onLogout }: { user?: AuthUser | null; onLogo
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
       >
-        <Avatar name={displayName} src={user?.avatarUrl ?? '/brand/people-pilot-mark.png'} userId={user?.id} size="sm" className="h-8 w-8 bg-white p-1 text-primary" />
+        <Avatar name={displayName} src={user?.avatarUrl ?? ORGANIZATION_BRAND.markPath} userId={user?.id} size="sm" className="h-8 w-8 bg-white p-1 text-primary" />
         <span className="hidden max-w-[140px] truncate sm:inline font-medium">{displayName}</span>
         <span className="hidden rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground sm:inline">
           {role}

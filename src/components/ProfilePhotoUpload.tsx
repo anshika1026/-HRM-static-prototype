@@ -33,7 +33,7 @@ export function ProfilePhotoUpload({ userId, value, resourceLabel = 'Profile pho
         try { const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null'); if (session && (!userId || session.id === userId)) { session.avatarUrl = dataUrl; localStorage.setItem('hrm-prototype-user', JSON.stringify(session)); } } catch { /* A missing session does not block the local preview. */ }
       }
       onChange(next); window.dispatchEvent(new CustomEvent(isCompanyLogo ? 'company-logo-updated' : 'profile-photo-updated', { detail: isCompanyLogo ? dataUrl : next })); setFile(null); setNotice(`${resourceLabel} saved on this device.`);
-    } catch (cause) { setError(cause instanceof TypeError ? 'Could not reach People Pilot. Check your connection and try again.' : cause instanceof Error ? cause.message : `${resourceLabel} upload failed. Try again.`); }
+    } catch (cause) { setError(cause instanceof TypeError ? 'Could not reach the HR service. Check your connection and try again.' : cause instanceof Error ? cause.message : `${resourceLabel} upload failed. Try again.`); }
     finally { setBusy(false); }
   };
   const remove = async () => {
@@ -47,7 +47,7 @@ export function ProfilePhotoUpload({ userId, value, resourceLabel = 'Profile pho
         try { const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null'); if (session && (!userId || session.id === userId)) { session.avatarUrl = null; localStorage.setItem('hrm-prototype-user', JSON.stringify(session)); } } catch { /* Ignore invalid local demo session data. */ }
       }
       onChange(null); window.dispatchEvent(new CustomEvent(isCompanyLogo ? 'company-logo-updated' : 'profile-photo-updated', { detail: null })); setFile(null); setNotice(`${resourceLabel} removed.`);
-    } catch (cause) { setError(cause instanceof TypeError ? 'Could not reach People Pilot. Check your connection and try again.' : cause instanceof Error ? cause.message : `${resourceLabel} could not be removed.`); }
+    } catch (cause) { setError(cause instanceof TypeError ? 'Could not reach the HR service. Check your connection and try again.' : cause instanceof Error ? cause.message : `${resourceLabel} could not be removed.`); }
     finally { setBusy(false); }
   };
   const storedImage = value?.startsWith('company-logo:') ? value.slice('company-logo:'.length) : resolveAvatarUrl(value, userId);

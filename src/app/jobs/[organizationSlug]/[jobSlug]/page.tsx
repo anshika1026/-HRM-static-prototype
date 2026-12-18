@@ -7,9 +7,9 @@ type JobMeta = { title: string; description?: string; organization: { name: stri
 export async function generateMetadata({ params }: { params: Promise<{ organizationSlug: string; jobSlug: string }> }): Promise<Metadata> {
   const { organizationSlug, jobSlug } = await params;
   const canonical = `${site}/jobs/${encodeURIComponent(organizationSlug)}/${encodeURIComponent(jobSlug)}`;
-  const title = `${organizationSlug === 'suryatech' ? jobSlug.replaceAll('-', ' ').replace(/\b\w/g, (char) => char.toUpperCase()) : 'Open position'} at Suryatech Industries | PeoplePilot Careers`;
+  const title = `${organizationSlug === 'suryatech' ? jobSlug.replaceAll('-', ' ').replace(/\b\w/g, (char) => char.toUpperCase()) : 'Open position'} at Suryatech Industries | Suryatech Industries Careers`;
   const description = 'Explore this opportunity and apply to join the Suryatech Industries team.';
-  return { title, description, alternates: { canonical }, openGraph: { type: 'website', title, description, url: canonical, siteName: 'PeoplePilot Careers' }, robots: { index: true, follow: true } };
+  return { title, description, alternates: { canonical }, openGraph: { type: 'website', title, description, url: canonical, siteName: 'Suryatech Industries Careers' }, robots: { index: true, follow: true } };
 }
 
 export function generateStaticParams() { return [{ organizationSlug: 'suryatech', jobSlug: 'senior-software-engineer' }, { organizationSlug: 'suryatech', jobSlug: 'people-operations-associate' }]; }

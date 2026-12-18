@@ -78,6 +78,8 @@ type Holiday = {
 type TrainingEnrollment = { enrollmentId: string; status: string; assignedAt: string; completedAt: string | null; title: string; provider: string | null; startsAt: string | null; endsAt: string | null };
 type Birthday = { id: string; employeeName: string; department: string; date: string; daysUntil: number };
 type DashboardNotification = { id: string; title: string; message: string; eventType: string; createdAt: string; readAt: string | null };
+type DashboardProject = { id: string; name: string; status: string; progress: number; deadline: string | null };
+type DashboardTask = { id: string; title: string; status: string; dueDate: string | null; project: { id: string; name: string } };
 type TeamEmployee = { employeeId: string; hireDate: string; user: { id: string; firstName: string; lastName: string; avatarUrl: string | null }; department: { name: string } | null; designation: { name: string } | null };
 type AuthSnapshot = { role?: string; planModules?: string[] | null; permissions?: string[] };
 type EventItem = { label: string; detail: string; date: string; kind: 'attendance' | 'leave' | 'payroll' | 'document' };
@@ -105,6 +107,9 @@ type DashboardData = {
   notificationError: string;
   team: TeamEmployee[] | null;
   teamError: string;
+  projects: DashboardProject[] | null;
+  tasks: DashboardTask[] | null;
+  workError: string;
 };
 
 async function getJson<T>(path: string): Promise<T> {
@@ -520,8 +525,12 @@ export default function EmployeeDashboard() {
     const teamRequest = employeesAllowed
       ? getJson<{ data: TeamEmployee[] }>('/employees?page=1&pageSize=6')
       : Promise.resolve(null);
+    const workAllowed = (planModules === null || planModules.includes('projects')) && permissions.includes('projects.view');
+    const workRequest = workAllowed
+      ? Promise.all([getJson<{ items: DashboardProject[] }>('/projects?limit=100'), getJson<DashboardTask[]>('/projects/tasks')])
+      : Promise.resolve(null);
 
-    const [profileResult, reportResult, documentsResult, holidaysResult, attendanceResult, trainingResult, birthdaysResult, notificationsResult, teamResult] = await Promise.allSettled([
+    const [profileResult, reportResult, documentsResult, holidaysResult, attendanceResult, trainingResult, birthdaysResult, notificationsResult, teamResult, workResult] = await Promise.allSettled([
       getJson<Profile>('/employees/me'),
       reportRequest,
       documentsRequest,
@@ -531,6 +540,7 @@ export default function EmployeeDashboard() {
       birthdaysRequest,
       notificationsRequest,
       teamRequest,
+      workRequest,
     ]);
     if (profileResult.status === 'rejected') {
       setError(profileResult.reason instanceof Error ? profileResult.reason.message : 'Unable to load your employee profile.');
@@ -581,6 +591,11 @@ export default function EmployeeDashboard() {
         team: teamResult.status === 'fulfilled' ? teamResult.value?.data ?? null : null,
         teamError: teamResult.status === 'rejected'
           ? (teamResult.reason instanceof Error ? teamResult.reason.message : 'Team information unavailable.')
+          : '',
+        projects: workResult.status === 'fulfilled' ? workResult.value?.[0].items ?? null : null,
+        tasks: workResult.status === 'fulfilled' ? workResult.value?.[1] ?? null : null,
+        workError: workResult.status === 'rejected'
+          ? (workResult.reason instanceof Error ? workResult.reason.message : 'Project and task information unavailable.')
           : '',
       });
     }
@@ -708,10 +723,10 @@ export default function EmployeeDashboard() {
 
           <div className="grid gap-4 xl:grid-cols-2">
             <Card title="Projects" action={<span className="text-xs text-muted-foreground">Ongoing projects</span>}>
-              <EmptyState icon={Activity}>Project records are not available in this organization yet.</EmptyState>
+              {data.workError ? <p role="status" className="text-sm text-muted-foreground">{data.workError}</p> : data.projects?.length ? <ul className="divide-y divide-border">{data.projects.filter((project) => ['ACTIVE', 'IN_PROGRESS'].includes(project.status)).slice(0, 4).map((project) => <li key={project.id} className="py-3 first:pt-0"><Link href={`/projects/${project.id}`} className="font-medium hover:text-primary">{project.name}</Link><div className="mt-2 flex items-center justify-between text-xs text-muted-foreground"><span>{project.progress}% complete</span><span>{project.deadline ? formatDate(project.deadline) : 'No deadline'}</span></div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(0, Math.min(project.progress, 100))}%` }} /></div></li>)}</ul> : <EmptyState icon={Activity}>No projects are assigned to you.</EmptyState>}
             </Card>
             <Card title="Tasks" action={<span className="text-xs text-muted-foreground">All projects</span>}>
-              <EmptyState icon={CheckCircle2}>Task tracking is not configured for your account.</EmptyState>
+              {data.workError ? <p role="status" className="text-sm text-muted-foreground">{data.workError}</p> : data.tasks?.length ? <ul className="divide-y divide-border">{data.tasks.slice(0, 5).map((task) => <li key={task.id} className="flex items-start justify-between gap-3 py-3 first:pt-0"><div className="min-w-0"><Link href={`/projects/${task.project.id}`} className="font-medium hover:text-primary">{task.title}</Link><p className="mt-1 truncate text-xs text-muted-foreground">{task.project.name}</p></div><span className="shrink-0 rounded bg-muted px-2 py-1 text-[10px] font-medium">{task.status.replaceAll('_', ' ').toLowerCase()}</span></li>)}</ul> : <EmptyState icon={CheckCircle2}>No tasks are assigned to you.</EmptyState>}
             </Card>
           </div>
 

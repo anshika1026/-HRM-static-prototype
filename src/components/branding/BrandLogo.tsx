@@ -1,6 +1,7 @@
 import Image from 'next/image';
+import { ORGANIZATION_BRAND } from '@/lib/organization-brand';
 
-/** Platform-level People Pilot logo. Keep the supplied transparent artwork intact. */
+/** Central organization logo used across public pages and workspaces. */
 export function BrandLogo({
   className = '',
   label = true,
@@ -13,11 +14,11 @@ export function BrandLogo({
   return (
     <span
       className={`relative inline-block shrink-0 ${className}`}
-      aria-label={label ? 'People Pilot — HRM & Payroll' : undefined}
+      aria-label={label ? ORGANIZATION_BRAND.name : undefined}
       role={label ? 'img' : undefined}
     >
       <Image
-        src="/brand/people-pilot-logo.png"
+        src={ORGANIZATION_BRAND.logoPath}
         alt=""
         width={1544}
         height={442}
@@ -29,15 +30,15 @@ export function BrandLogo({
   );
 }
 
-/** Icon-only mark extracted from the existing product wordmark for compact navigation. */
+/** Compact organization mark for collapsed navigation and avatars. */
 export function BrandMark({ className = '', priority = false }: { className?: string; priority?: boolean }) {
   return (
-    <span className={`relative inline-block shrink-0 ${className}`} role="img" aria-label="People Pilot">
+    <span className={`relative inline-block shrink-0 ${className}`} role="img" aria-label={ORGANIZATION_BRAND.shortName}>
       <Image
-        src="/brand/people-pilot-mark.png"
+        src={ORGANIZATION_BRAND.markPath}
         alt=""
-        width={318}
-        height={235}
+        width={128}
+        height={128}
         priority={priority}
         sizes="32px"
         className="block h-full w-full object-contain"

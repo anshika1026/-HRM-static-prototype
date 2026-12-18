@@ -7,7 +7,7 @@ export function IndustrySolutions() {
             Industry Solutions
           </h2>
           <p className="text-muted-foreground mt-3 max-w-2xl mx-auto">
-            People Pilot addresses unique HR challenges across various industries.
+            Suryatech Industries addresses unique HR challenges across various industries.
           </p>
         </div>
 

@@ -11,6 +11,7 @@ type ActivityItem = { id: string; action: string; createdAt: string; user: { fir
 type Deadline = { kind: 'project' | 'task'; id: string; title: string; dueDate: string | null; status?: string; project?: { id: string; name: string } };
 type Project = { id: string; code: string; name: string; description: string | null; status: string; priority: string; category: string | null; tags: string[]; color: string | null; managerId: string | null; manager?: { id: string; firstName: string; lastName: string } | null; members: Array<{ user: { id: string; firstName: string; lastName: string; avatarUrl: string | null } }>; startDate: string | null; deadline: string | null; progress: number; taskCount: number; completedCount: number };
 type Stats = { projects: number; activeProjects: number; completedProjects: number; overdueProjects: number; totalTasks: number; completedTasks: number; inProgressTasks: number; overdueTasks: number; assignedTasks: number; projectProgress: Array<{ id: string; name: string; code: string; status: string; deadline: string | null; totalTasks: number; completedTasks: number; progress: number }>; upcomingDeadlines: Deadline[]; recentActivity: ActivityItem[] };
+type TaskSummary = { id: string; title: string; projectId: string; status: string; dueDate: string | null; assignees: Array<{ id: string }> };
 type ProjectForm = { name: string; code: string; description: string; managerId: string; memberIds: string[]; startDate: string; deadline: string; priority: string; status: string; category: string; tags: string };
 const emptyForm: ProjectForm = { name: '', code: '', description: '', managerId: '', memberIds: [], startDate: '', deadline: '', priority: 'MEDIUM', status: 'PLANNING', category: '', tags: '' };
 const statuses = ['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED'];
@@ -51,11 +52,34 @@ export default function ProjectsPage() {
       if (search.trim()) query.set('search', search.trim());
       if (status) query.set('status', status);
       if (priority) query.set('priority', priority);
-      const [result, summary] = await Promise.all([
+      const [result, summary, allProjects, allTasks] = await Promise.all([
         read<{ items: Project[]; total: number }>(await apiFetch(`/projects?${query}`)),
         read<Stats>(await apiFetch('/projects/stats')),
+        read<{ items: Project[] }>(await apiFetch('/projects?limit=100')),
+        read<TaskSummary[]>(await apiFetch('/projects/tasks')),
       ]);
-      setItems(result.items); setTotal(result.total); setStats(summary);
+      const projectRecords = allProjects.items;
+      const completedTasks = allTasks.filter((task) => task.status === 'COMPLETED');
+      const today = new Date().toISOString().slice(0, 10);
+      const projectProgress = projectRecords.map((project) => {
+        const projectTasks = allTasks.filter((task) => task.projectId === project.id);
+        const completed = projectTasks.filter((task) => task.status === 'COMPLETED').length;
+        return { id: project.id, name: project.name, code: project.code, status: project.status, deadline: project.deadline, totalTasks: projectTasks.length, completedTasks: completed, progress: projectTasks.length ? Math.round(completed / projectTasks.length * 100) : 0 };
+      });
+      const derivedStats: Stats = {
+        ...summary,
+        projects: projectRecords.length,
+        activeProjects: projectRecords.filter((project) => ['ACTIVE', 'IN_PROGRESS'].includes(project.status)).length,
+        completedProjects: projectRecords.filter((project) => project.status === 'COMPLETED').length,
+        overdueProjects: projectRecords.filter((project) => project.deadline && project.deadline < today && !['COMPLETED', 'CANCELLED'].includes(project.status)).length,
+        totalTasks: allTasks.length,
+        completedTasks: completedTasks.length,
+        inProgressTasks: allTasks.filter((task) => task.status === 'IN_PROGRESS').length,
+        overdueTasks: allTasks.filter((task) => task.dueDate && task.dueDate < today && task.status !== 'COMPLETED').length,
+        assignedTasks: allTasks.filter((task) => task.assignees.length > 0).length,
+        projectProgress,
+      };
+      setItems(result.items); setTotal(result.total); setStats(derivedStats);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load projects.'); }
     finally { setLoading(false); }
   }, [page, pageSize, search, status, priority, sortBy, sortOrder]);

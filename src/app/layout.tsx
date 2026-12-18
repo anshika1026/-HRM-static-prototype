@@ -5,26 +5,27 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { LocaleProvider } from "@/components/providers/LocaleProvider";
 import { PrototypeBootstrap } from "@/components/providers/PrototypeBootstrap";
+import { ORGANIZATION_BRAND } from "@/lib/organization-brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "People Pilot | Human Resource Management",
+  title: `${ORGANIZATION_BRAND.shortName} | Human Resource Management`,
   description:
     "A modern HRM SaaS platform for employee management, attendance, leave, payroll and workforce administration.",
   keywords: [
-    "People Pilot",
+    ORGANIZATION_BRAND.shortName,
     "HRM",
     "HR software",
     "employee management",
     "attendance management",
     "HR SaaS",
   ],
-  authors: [{ name: "People Pilot" }],
-  creator: "People Pilot",
+  authors: [{ name: ORGANIZATION_BRAND.name }],
+  creator: ORGANIZATION_BRAND.name,
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/brand/people-pilot-logo.png", type: "image/png" }],
-    apple: [{ url: "/brand/people-pilot-logo.png", type: "image/png" }],
+    icon: [{ url: ORGANIZATION_BRAND.markPath, type: "image/svg+xml" }],
+    apple: [{ url: ORGANIZATION_BRAND.markPath, type: "image/svg+xml" }],
   },
   robots: {
     index: true,

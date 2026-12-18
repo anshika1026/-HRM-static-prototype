@@ -1,9 +1,9 @@
 export const API_BASE_URL = '/__mock_api__';
 
-export function resolveAvatarUrl(reference: string | null | undefined, _userId?: string | null): string | undefined {
+export const resolveAvatarUrl: (reference: string | null | undefined, userId?: string | null) => string | undefined = (reference) => {
   if (!reference || reference.startsWith('profile-photo:') || reference.startsWith('company-logo:')) return undefined;
   return reference;
-}
+};
 
 export function resolveApiRequestPath(reference: string, apiBaseUrl = API_BASE_URL): string | null {
   try {

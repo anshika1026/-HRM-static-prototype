@@ -5,7 +5,7 @@ export default function RegisterPage() {
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
       <header className="bg-sidebar px-5 py-4">
-        <div className="mx-auto max-w-xl"><Link href="/" aria-label="People Pilot home"><BrandLogo className="h-12 w-48" /></Link></div>
+        <div className="mx-auto max-w-xl"><Link href="/" aria-label="Suryatech home"><BrandLogo className="h-12 w-48" /></Link></div>
       </header>
       <section className="mx-auto mt-12 max-w-xl rounded-2xl border bg-white p-8 shadow-sm">
         <h1 className="mt-6 text-3xl font-bold">Create your HRM workspace</h1>

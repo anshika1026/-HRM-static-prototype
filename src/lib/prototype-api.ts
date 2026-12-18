@@ -1,7 +1,17 @@
-import { attendance, candidates, departments, employees, leaveRequests, mockLists, notifications, projects, prototypeOrganization } from './prototype-data';
+import { attendance, candidates, demoAssets, demoPolicies, demoTasks, departments, employees, leaveRequests, mockLists, notifications, projects, prototypeOrganization } from './prototype-data';
 
 type MockRecord = { id?: string; [key: string]: unknown };
 const lists: Record<string, MockRecord[]> = Object.fromEntries(Object.entries(mockLists).map(([key, value]) => [key, [...value] as MockRecord[]]));
+lists.assets = [...demoAssets];
+lists.tasks = [...demoTasks];
+lists.policies = [...demoPolicies];
+lists['policy-categories'] = [
+  { id: 'policy-category-ethics', name: 'Workplace conduct', description: 'Ethics and respectful workplace standards.', icon: 'shield-check', color: 'violet', isSystem: true, policyCount: 1, publishedCount: 1, pendingAcknowledgements: 12, totalAssigned: employees.length },
+  { id: 'policy-category-security', name: 'Information security', description: 'Data protection and security requirements.', icon: 'lock', color: 'red', isSystem: true, policyCount: 1, publishedCount: 1, pendingAcknowledgements: 12, totalAssigned: employees.length },
+  { id: 'policy-category-people', name: 'People operations', description: 'Employment, leave, and attendance guidance.', icon: 'users', color: 'green', isSystem: false, policyCount: 1, publishedCount: 0, pendingAcknowledgements: 0, totalAssigned: 0 },
+];
+lists['policy-fields'] = [];
+lists['policy-audit'] = [{ id: 'policy-audit-1', action: 'policy.published', entityType: 'Policy', entityId: 'policy-1', createdAt: '2026-04-01T09:00:00.000Z', user: { firstName: 'Ananya', lastName: 'Iyer' } }];
 const storageKey = 'hrm-prototype-demo-data-v1';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const clone = <T,>(value: T): T => structuredClone(value);
@@ -9,7 +19,12 @@ function restoreLists() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Record<string, MockRecord[]> | null;
     if (!saved || typeof saved !== 'object') return;
-    for (const [key, value] of Object.entries(saved)) if (Array.isArray(value)) lists[key] = value;
+    for (const [key, value] of Object.entries(saved)) if (Array.isArray(value)) {
+      const base = lists[key] ?? [];
+      const savedById = new Map(value.filter((item): item is MockRecord => Boolean(item && typeof item === 'object' && 'id' in item)).map((item) => [String(item.id), item]));
+      const baseIds = new Set(base.map((item) => item.id).filter(Boolean));
+      lists[key] = [...base.map((item) => ({ ...item, ...(savedById.get(String(item.id)) ?? {}) })), ...value.filter((item): item is MockRecord => Boolean(item && typeof item === 'object' && (!('id' in item) || !baseIds.has(String(item.id)))))];
+    }
   } catch { /* Ignore unavailable or invalid browser storage and use the fixtures. */ }
 }
 function saveLists() {
@@ -20,6 +35,14 @@ function demoEmployeeRecord() {
     const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { role?: string; id?: string } | null;
     return session?.role === 'employee' ? employees.find((employee) => employee.user.id === session.id) ?? employees[0]! : null;
   } catch { return null; }
+}
+function demoSession() {
+  try { return JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { role?: string; id?: string; permissions?: string[] } | null; }
+  catch { return null; }
+}
+function canDemo(permission: string) {
+  const session = demoSession();
+  return session?.role === 'org_admin' || session?.permissions?.includes('*') === true || session?.permissions?.includes(permission) === true;
 }
 const byResource: Record<string, string> = {
   employee: 'employees', employees: 'employees', 'employee-profiles': 'employee-profiles', departments: 'departments',
@@ -156,9 +179,30 @@ function responseFor(pathname: string, init: RequestInit) {
     const parts = path.split('/').filter(Boolean);
     const itemId = parts.find((part) => collection.some((item) => item.id === part));
     const index = itemId ? collection.findIndex((item) => item.id === itemId) : -1;
-    if (method === 'POST') { const created = { id: `${key}-${Date.now()}`, status: 'PLANNING', createdAt: new Date().toISOString(), ...body } as MockRecord; collection.unshift(created); return json(created, 201); }
+    const self = demoEmployeeRecord();
+    const taskRecord = key === 'tasks' && index >= 0 ? collection[index]! : null;
+    const assignedTask = Boolean(taskRecord && (taskRecord.assignees as Array<{ id?: string }> | undefined)?.some((assignee) => assignee.id === self?.id));
+    const relatedProject = taskRecord ? (lists.projects ?? []).find((project) => project.id === taskRecord.projectId) : null;
+    const projectMember = Boolean(self && (relatedProject?.members as Array<{ user?: { id?: string } }> | undefined)?.some((member) => member.user?.id === self.user.id));
+    const canInteract = canDemo('projects.manage') || assignedTask || projectMember;
+    if (!canDemo('projects.manage') && !(method === 'PATCH' && assignedTask) && !(method === 'POST' && key === 'tasks' && parts.includes('comments') && canInteract)) return json({ message: 'Your role cannot manage this project or task.' }, 403);
+    if (key === 'tasks' && parts.includes('comments') && method === 'POST' && taskRecord) { const employee = self ?? employees[1]!; const comments = (taskRecord.comments as MockRecord[] | undefined) ?? []; const created = { id: `comment-${Date.now()}`, body: String(body.body ?? ''), createdAt: new Date().toISOString(), author: { firstName: employee.firstName, lastName: employee.lastName } }; comments.push(created); taskRecord.comments = comments; return json(clone(created), 201); }
+    if (method === 'POST') {
+      if (key === 'tasks') { const project = (lists.projects ?? []).find((item) => item.id === body.projectId); if (!project) return json({ message: 'Select a valid project for this task.' }, 400); const assignee = employees.find((employee) => employee.id === body.assigneeIds?.[0] || employee.user.id === body.assigneeIds?.[0]) ?? employees[0]!; const task = { id: `task-${Date.now()}`, title: body.title, description: body.description ?? null, status: body.status ?? 'TODO', priority: body.priority ?? 'MEDIUM', progress: 0, projectId: project.id, project: { id: project.id, name: project.name, code: project.code }, dueDate: body.dueDate ?? null, startDate: body.startDate ?? null, estimatedHours: body.estimatedHours ?? null, assignees: [assignee], comments: [], attachments: [] } as MockRecord; collection.unshift(task); return json(clone(task), 201); }
+      const manager = employees.find((employee) => employee.user.id === body.managerId) ?? null;
+      const memberIds = Array.isArray(body.memberIds) ? body.memberIds as string[] : [];
+      const members = employees.filter((employee) => memberIds.includes(employee.user.id)).map((employee) => ({ user: employee.user }));
+      const project = { id: `project-${Date.now()}`, code: body.code ?? `STI-PROJ-${String(collection.length + 1).padStart(4, '0')}`, description: null, priority: 'MEDIUM', tags: [], color: null, managerId: body.managerId ?? null, manager: manager ? { id: manager.user.id, firstName: manager.firstName, lastName: manager.lastName } : null, members, startDate: null, deadline: body.deadline ?? body.dueDate ?? null, progress: 0, taskCount: 0, completedCount: 0, status: 'PLANNING', createdAt: new Date().toISOString(), ...body } as MockRecord; delete project.memberIds; collection.unshift(project); return json(clone(project), 201);
+    }
     if (method === 'DELETE') { if (index >= 0) collection.splice(index, 1); return json({ success: true }); }
-    if (index >= 0) { collection[index] = { ...collection[index], ...body }; return json(collection[index]); }
+    if (index >= 0) {
+      const updated = { ...collection[index]!, ...body } as MockRecord;
+      if (key === 'tasks' && Array.isArray(body.assigneeIds)) updated.assignees = employees.filter((employee) => (body.assigneeIds as string[]).includes(employee.id) || (body.assigneeIds as string[]).includes(employee.user.id));
+      if (key === 'projects' && Array.isArray(body.memberIds)) updated.members = employees.filter((employee) => (body.memberIds as string[]).includes(employee.user.id)).map((employee) => ({ user: employee.user }));
+      if (key === 'projects' && Object.hasOwn(body, 'managerId')) { const manager = employees.find((employee) => employee.user.id === body.managerId); updated.manager = manager ? { id: manager.user.id, firstName: manager.firstName, lastName: manager.lastName } : null; }
+      delete updated.assigneeIds; delete updated.memberIds;
+      collection[index] = updated; return json(clone(updated));
+    }
     return json({ success: true, ...body });
   }
   if (path === '/auth/me' || path === '/auth/me/') {
@@ -219,7 +263,7 @@ function responseFor(pathname: string, init: RequestInit) {
       documents: documentRows,
     });
   }
-  if (path === '/api/v1/products' || path === '/api/v1/products/') return json([{ id: 'product-hrm', slug: 'people-pilot-hrm', name: 'People Pilot HRM', description: 'A connected people operations workspace for growing teams.', plans: [{ id: 'plan-enterprise', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', entitlements: { maxEmployees: 500, maxStorageMb: 50000, modules: ['Attendance', 'Leave', 'Payroll', 'Recruitment', 'Projects'] }, prices: [{ id: 'price-monthly', billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR' }, { id: 'price-yearly', billingInterval: 'YEARLY', amountMinor: 2499000, currency: 'INR' }] }] }]);
+  if (path === '/api/v1/products' || path === '/api/v1/products/') return json([{ id: 'product-hrm', slug: 'people-pilot-hrm', name: 'Suryatech HRM', description: 'A connected people operations workspace for growing teams.', plans: [{ id: 'plan-enterprise', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', entitlements: { maxEmployees: 500, maxStorageMb: 50000, modules: ['Attendance', 'Leave', 'Payroll', 'Recruitment', 'Projects'] }, prices: [{ id: 'price-monthly', billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR' }, { id: 'price-yearly', billingInterval: 'YEARLY', amountMinor: 2499000, currency: 'INR' }] }] }]);
   if (path.includes('/api/v1/checkout/orders') && method === 'POST' && !path.includes('payment-session')) return json({ orderId: 'order-demo-2026', accessToken: 'demo-access-token' }, 201);
   if (path.includes('/payment-session')) return json({ provider: 'demo', checkoutUrl: '/checkout/result?demo=success' });
   if (path === '/public/jobs' || path.startsWith('/public/jobs?')) return json({ items: [{ slug: 'senior-software-engineer', title: 'Senior Software Engineer', description: 'Build reliable products for teams across India.', location: 'Bengaluru, Karnataka', employmentType: 'FULL_TIME', department: { name: 'Engineering' }, organization: { slug: 'suryatech', name: prototypeOrganization.name } }, { slug: 'people-operations-associate', title: 'People Operations Associate', description: 'Help create a thoughtful employee experience.', location: 'Mumbai, Maharashtra', employmentType: 'FULL_TIME', department: { name: 'Human Resources' }, organization: { slug: 'suryatech', name: prototypeOrganization.name } }] });
@@ -232,15 +276,99 @@ function responseFor(pathname: string, init: RequestInit) {
   }
   // API contracts used by the interactive module screens. Keep list endpoints
   // as arrays (or paginated objects where the page expects `data`/`items`).
+  if (path.startsWith('/policies')) {
+    const sessionRole = demoSession()?.role;
+    if (sessionRole === 'platform_admin') return json({ message: 'Policy compliance is managed within an organization workspace.' }, 403);
+    if (writeMethods.includes(method) && !path.includes('/acknowledge') && !canDemo('policies.manage')) return json({ message: 'Your role cannot manage company policies.' }, 403);
+    const policyParts = path.split('/').filter(Boolean);
+    const employeeRead = sessionRole === 'employee' && method === 'GET' && policyParts.length >= 2 && !['dashboard', 'categories', 'fields', 'audience-options', 'acknowledgements', 'audit'].includes(policyParts[1]!);
+    if (sessionRole === 'employee' && !path.startsWith('/policies/mine') && !employeeRead && !path.includes('/acknowledge')) return json({ message: 'Employees can only view policies assigned to their account.' }, 403);
+    const policyRows = lists.policies ?? [];
+    const categories = lists['policy-categories'] ?? [];
+    const fields = lists['policy-fields'] ?? [];
+    const query = new URL(path, 'https://prototype.invalid').searchParams;
+    if (path === '/policies/categories' && method === 'GET') return json(clone(categories));
+    if (path === '/policies/fields' && method === 'GET') return json(clone(fields));
+    if (path === '/policies/audience-options') return json({ departments, designations: employees.map((employee) => employee.designation), employees: employees.map((employee) => ({ id: employee.id, employeeId: employee.employeeId, user: employee.user })), roles: [{ id: 'role-org-admin', name: 'Organization Admin', key: 'org_admin' }, { id: 'role-hr', name: 'HR Manager', key: 'hr_manager' }, { id: 'role-employee', name: 'Employee', key: 'employee' }] });
+    if (path === '/policies/mine') return json(clone(policyRows.filter((item) => item.status === 'PUBLISHED')));
+    if (path.startsWith('/policies/dashboard')) {
+      const published = policyRows.filter((item) => item.status === 'PUBLISHED');
+      const assigned = published.length * employees.length;
+      const accepted = Math.min(12, assigned);
+      const pending = assigned - accepted;
+      const overdue = published.reduce((count, item) => count + (item.acknowledgementDeadline && item.acknowledgementDeadline < new Date().toISOString().slice(0, 10) ? Math.max(0, employees.length - 12) : 0), 0);
+      return json({ stats: { totalPolicies: policyRows.length, publishedPolicies: published.length, draftPolicies: policyRows.filter((item) => item.status === 'DRAFT').length, archivedPolicies: policyRows.filter((item) => item.status === 'ARCHIVED').length, totalAssigned: assigned, acceptedAcknowledgements: accepted, pendingAcknowledgements: pending, overdueAcknowledgements: overdue, completionPercent: assigned ? Math.round(accepted / assigned * 100) : 0 }, categoryDistribution: categories.map((category) => ({ id: category.id, name: category.name, color: category.color, count: policyRows.filter((item) => item.categoryId === category.id).length, published: policyRows.filter((item) => item.categoryId === category.id && item.status === 'PUBLISHED').length })), departmentCompletion: departments.map((department) => ({ id: department.id, name: department.name, assigned: published.length * 3, accepted: Math.min(published.length * 3, 12), completion: published.length ? Math.round(Math.min(published.length * 3, 12) / (published.length * 3) * 100) : 100 })), pendingEmployees: employees.slice(0, 4).map((employee, index) => ({ employee: { employeeId: employee.employeeId, user: employee.user, department: employee.department }, policyTitle: published[index % Math.max(published.length, 1)]?.title ?? 'Policy acknowledgement', reference: published[index % Math.max(published.length, 1)]?.reference ?? 'POL-HR-001', version: 1, deadline: '2027-01-15', status: 'PENDING' })), revisionHistory: policyRows.map((item) => ({ policyId: item.policyId, reference: item.reference, title: item.title, version: item.version, revisionNotes: item.revisionNotes, author: `${(item.author as { firstName?: string })?.firstName ?? 'People'} ${(item.author as { lastName?: string })?.lastName ?? 'Operations'}`, createdAt: item.createdAt })) });
+    }
+    if (path.startsWith('/policies/acknowledgements')) {
+      const acknowledgements = policyRows.filter((version) => version.status === 'PUBLISHED').flatMap((version) => employees.map((employee, index) => ({ id: `ack-${employee.id}-${version.id}`, acknowledgedAt: index < 6 ? '2026-12-10T09:00:00.000Z' : null, employeeProfile: { id: employee.id, employeeId: employee.employeeId, department: employee.department, user: { ...employee.user } }, version: { id: version.id, version: version.version, title: version.title, acknowledgementDeadline: version.acknowledgementDeadline, policy: { id: version.policyId, reference: version.reference } } }))).filter((item) => query.get('status') === 'accepted' ? Boolean(item.acknowledgedAt) : query.get('status') === 'overdue' ? !item.acknowledgedAt && Boolean(item.version.acknowledgementDeadline && item.version.acknowledgementDeadline < new Date().toISOString().slice(0, 10)) : !item.acknowledgedAt);
+      return json({ data: acknowledgements, meta: { page: 1, limit: 100, total: acknowledgements.length, totalPages: 1 } });
+    }
+    if (path.startsWith('/policies/audit')) return json({ data: clone(lists['policy-audit'] ?? []), meta: { page: 1, limit: 100, total: (lists['policy-audit'] ?? []).length, totalPages: 1 } });
+    if (path === '/policies' || path.startsWith('/policies?')) {
+      const filtered = policyRows.filter((item) => (!query.get('status') || item.status === query.get('status')) && (!query.get('categoryId') || item.categoryId === query.get('categoryId')) && (!query.get('q') || `${item.title} ${item.reference} ${item.description}`.toLowerCase().includes(query.get('q')!.toLowerCase())));
+      return json({ data: clone(filtered), meta: { page: 1, limit: 100, total: filtered.length, totalPages: 1 } });
+    }
+    const parts = path.split('/').filter(Boolean);
+    const policyId = parts[1];
+    let policy = policyRows.find((item) => item.policyId === policyId || item.id === policyId);
+    if (policy && parts.includes('versions')) policy = policyRows.find((item) => item.policyId === policyId && (parts[parts.indexOf('versions') + 1] === item.id || parts[parts.indexOf('versions') + 1] === String(item.version))) ?? policy;
+    if (sessionRole === 'employee' && policy && policy.status !== 'PUBLISHED') return json({ message: 'Policy record not found.' }, 404);
+    if (parts.includes('document') && policy && method === 'POST') { const form = init.body instanceof FormData ? init.body : null; const file = form?.get('file'); if (file instanceof File) { policy.documentName = file.name; policy.documentMimeType = file.type || 'application/octet-stream'; policy.documentSize = file.size; policy.storageKey = `demo-document-${policy.id}`; } return json(clone(policy), 201); }
+    if (parts.includes('document') && policy && method === 'GET') return new Response(String(policy.content ?? 'Demo policy document'), { status: 200, headers: { 'content-type': String(policy.documentMimeType ?? 'text/plain') } });
+    if (policy && method === 'GET') return json(clone(policy));
+    if (method === 'POST' && parts.at(-1) === 'publish' && policy) { policy.status = 'PUBLISHED'; policy.displayStatus = 'PUBLISHED'; policy.publishedAt = new Date().toISOString(); return json(clone(policy)); }
+    if (method === 'POST' && parts.at(-1) === 'archive' && policy) { policy.status = 'ARCHIVED'; policy.displayStatus = 'ARCHIVED'; return json(clone(policy)); }
+    if (method === 'POST' && parts.at(-1) === 'acknowledge' && policy) { policy.acknowledgementStatus = 'ACKNOWLEDGED'; policy.readAt = new Date().toISOString(); return json({ success: true }); }
+    if (method === 'POST' && parts[1] === 'categories') { const created = { id: `policy-category-${Date.now()}`, isSystem: false, policyCount: 0, publishedCount: 0, pendingAcknowledgements: 0, totalAssigned: 0, ...body }; categories.unshift(created); return json(created, 201); }
+    if ((method === 'PATCH' || method === 'DELETE') && parts[1] === 'categories') { const index = categories.findIndex((item) => item.id === parts[2]); if (index < 0) return json({ message: 'Policy category not found.' }, 404); if (method === 'DELETE') { categories[index]!.archivedAt = new Date().toISOString(); return json({ success: true }); } Object.assign(categories[index]!, body); return json(clone(categories[index])); }
+    if (method === 'POST' && parts[1] === 'fields') { const created = { id: `policy-field-${Date.now()}`, position: fields.length, isActive: true, ...body }; fields.push(created); return json(created, 201); }
+    if (method === 'PATCH' && parts[1] === 'fields' && parts[2] === 'reorder') { const order = Array.isArray(body.fields) ? body.fields as Array<{ id: string; position: number }> : []; for (const item of order) { const field = fields.find((entry) => entry.id === item.id); if (field) field.position = item.position; } return json(clone(fields)); }
+    if ((method === 'PATCH' || method === 'DELETE') && parts[1] === 'fields' && parts[2] !== 'reorder') { const field = fields.find((item) => item.id === parts[2]); if (!field) return json({ message: 'Policy field not found.' }, 404); if (method === 'DELETE') { field.isActive = false; return json({ success: true }); } Object.assign(field, body); return json(clone(field)); }
+    if (method === 'POST' && parts[1] && parts[1] !== 'categories' && parts[1] !== 'fields' && parts.at(-1) === 'versions') { const original = policyRows.find((item) => item.policyId === parts[1]); if (!original) return json({ message: 'Policy not found.' }, 404); const revision = { ...clone(original), id: `policy-version-${Date.now()}`, version: Number(original.version) + 1, status: 'DRAFT', displayStatus: 'DRAFT', publishedAt: null, createdAt: new Date().toISOString(), revisionNotes: (body as { revisionNotes?: string }).revisionNotes ?? 'New draft revision', policy: { id: original.policyId, reference: original.reference, currentVersion: Number(original.version) + 1 } }; policyRows.unshift(revision); return json(clone(revision), 201); }
+    if (method === 'POST' && parts.length === 1) { const reference = String(body.reference || `POL-DEMO-${String(policyRows.length + 1).padStart(3, '0')}`); const created = { id: `policy-version-${Date.now()}`, policyId: `policy-${Date.now()}`, organizationId: prototypeOrganization.id, version: 1, reference, description: null, category: { name: categories.find((item) => item.id === body.categoryId)?.name ?? 'People operations', color: 'slate' }, status: 'DRAFT', displayStatus: 'DRAFT', acknowledgementRequired: false, allEmployees: true, customValues: {}, departments: [], designations: [], employees: [], roles: [], author: { firstName: 'Ananya', lastName: 'Iyer' }, createdAt: new Date().toISOString(), ...body }; (created as MockRecord).policy = { id: created.policyId, reference, currentVersion: 1 }; policyRows.unshift(created as MockRecord); return json(created, 201); }
+    if (policy && method === 'PATCH') { Object.assign(policy, body); return json(clone(policy)); }
+    return json({ message: 'Policy record not found.' }, 404);
+  }
   if (path.startsWith('/lifecycle/')) {
+    const sessionRole = demoSession()?.role;
+    if (sessionRole === 'platform_admin' || !sessionRole) return json({ message: 'This lifecycle workspace is not available to this account.' }, 403);
+    if (sessionRole === 'employee' && !path.startsWith('/lifecycle/me')) return json({ message: 'Employees can only view their own lifecycle records.' }, 403);
+    if (sessionRole !== 'employee' && !canDemo('lifecycle.view') && !canDemo('lifecycle.manage')) return json({ message: 'Your role cannot access lifecycle management.' }, 403);
     const templates = [
       { id: 'lifecycle-onboarding', name: 'New employee onboarding', type: 'ONBOARDING', description: 'Standard joining workflow', isActive: true, definition: { stages: [{ key: 'FIRST_DAY', title: 'First day', sortOrder: 1, tasks: [{ title: 'Complete employee profile', kind: 'FORM', priority: 'MEDIUM', required: true, dueDays: 1 }] }] } },
       { id: 'lifecycle-offboarding', name: 'Employee offboarding', type: 'OFFBOARDING', description: 'Standard exit workflow', isActive: true, definition: { stages: [{ key: 'EXIT_CHECKLIST', title: 'Exit checklist', sortOrder: 1, tasks: [{ title: 'Return company assets', kind: 'CHECKLIST', priority: 'HIGH', required: true, dueDays: 0 }] }] } },
     ];
+    {
+      const makeCase = (id: string, employeeIndex: number, type: string, status: string, effectiveDate: string, progress: number, taskStatuses: string[]) => {
+        const employee = employees[employeeIndex]!;
+        const tasks = taskStatuses.map((taskStatus, index) => ({ id: `${id}-task-${index + 1}`, title: (type === 'ONBOARDING' ? ['Complete employee profile', 'Collect identity documents', 'Set up laptop and access'] : ['Return company assets', 'Complete exit interview', 'Revoke system access'])[index]!, description: 'Complete this step with the assigned People Operations owner.', kind: 'CHECKLIST', status: taskStatus, priority: index === 0 ? 'HIGH' : 'MEDIUM', required: true, dueAt: effectiveDate, assignedToId: index === 0 && taskStatus !== 'COMPLETED' ? employee.user.id : employees[13]!.user.id, assignedTo: index === 0 && taskStatus !== 'COMPLETED' ? { id: employee.user.id, firstName: employee.firstName, lastName: employee.lastName } : { id: employees[13]!.user.id, firstName: employees[13]!.firstName, lastName: employees[13]!.lastName }, comments: [], attachments: [] }));
+        const completed = tasks.filter((task) => task.status === 'COMPLETED').length;
+        return { id, type, status, title: `${type === 'ONBOARDING' ? 'Onboarding' : 'Offboarding'} · ${employee.name}`, reason: type === 'OFFBOARDING' ? 'Role transition' : null, separationType: type === 'OFFBOARDING' ? 'RESIGNATION' : null, effectiveDate, lastWorkingDate: type === 'OFFBOARDING' ? effectiveDate : null, progress: tasks.length ? Math.round(completed / tasks.length * 100) : progress, managerApproverId: employees[1]!.user.id, employeeProfile: { id: employee.id, employeeId: employee.employeeId, userId: employee.user.id, employmentStatus: employee.employmentStatus, department: employee.department, designation: employee.designation, user: employee.user }, approvals: [{ id: `${id}-approval`, step: 'HR_REVIEW', status: status === 'PENDING_APPROVAL' ? 'PENDING' : 'APPROVED', assignedToId: employees[13]!.user.id, assignedTo: { id: employees[13]!.user.id, firstName: employees[13]!.firstName, lastName: employees[13]!.lastName } }], stages: [{ id: `${id}-stage`, key: type === 'ONBOARDING' ? 'FIRST_WEEK' : 'EXIT_CHECKLIST', title: type === 'ONBOARDING' ? 'Joining checklist' : 'Exit checklist', sortOrder: 1, status: status === 'COMPLETED' ? 'COMPLETED' : 'IN_PROGRESS', tasks }], events: [{ id: `${id}-event`, action: 'case.created', message: 'Workflow case opened by People Operations.', createdAt: `${effectiveDate}T09:00:00.000Z`, actor: { firstName: employees[13]!.firstName, lastName: employees[13]!.lastName } }] };
+      };
+      const fixtures = [makeCase('lifecycle-case-1', 6, 'ONBOARDING', 'IN_PROGRESS', '2026-12-02', 0, ['COMPLETED', 'COMPLETED', 'TODO']), makeCase('lifecycle-case-2', 10, 'ONBOARDING', 'PENDING_APPROVAL', '2026-12-10', 0, ['COMPLETED', 'TODO', 'TODO']), makeCase('lifecycle-case-3', 12, 'ONBOARDING', 'COMPLETED', '2026-11-18', 0, ['COMPLETED', 'COMPLETED', 'COMPLETED']), makeCase('lifecycle-case-4', 8, 'OFFBOARDING', 'IN_PROGRESS', '2027-01-15', 0, ['COMPLETED', 'TODO', 'TODO']), makeCase('lifecycle-case-5', 5, 'OFFBOARDING', 'NOT_STARTED', '2027-02-01', 0, ['TODO', 'TODO', 'TODO'])] as unknown as MockRecord[];
+      const existing = lists['lifecycle-cases'] ?? [];
+      const fixtureIds = new Set(fixtures.map((item) => item.id));
+      lists['lifecycle-cases'] = [...fixtures.map((item) => ({ ...item, ...(existing.find((saved) => saved.id === item.id) ?? {}) })), ...existing.filter((item) => !fixtureIds.has(item.id))];
+    }
+    const cases = lists['lifecycle-cases'] ?? [];
     if (path.startsWith('/lifecycle/templates')) return json(clone(templates));
     if (path.startsWith('/lifecycle/employees/options')) return json(employees.map((employee) => ({ id: employee.id, employeeId: employee.employeeId, hireDate: employee.hireDate, department: employee.department, designation: employee.designation, user: employee.user })));
-    if (path.startsWith('/lifecycle/dashboard')) return json({ total: 2, pendingApproval: 1, inProgress: 1, completed: 0, overdueTasks: 0, recentCases: [] });
-    if (path.startsWith('/lifecycle/cases') || path === '/lifecycle/me') return json(path === '/lifecycle/me' ? [] : { items: [], data: [], total: 0, meta: { page: 1, pageSize: 50, total: 0, totalPages: 1 } });
+    if (path.startsWith('/lifecycle/dashboard')) {
+      const recentCases = [...cases].sort((a, b) => String(b.effectiveDate).localeCompare(String(a.effectiveDate))).slice(0, 5);
+      return json({ total: cases.length, pendingApproval: cases.filter((item) => item.status === 'PENDING_APPROVAL').length, inProgress: cases.filter((item) => item.status === 'IN_PROGRESS').length, completed: cases.filter((item) => item.status === 'COMPLETED').length, overdueTasks: cases.flatMap((item) => (item.stages as Array<{ tasks: Array<{ dueAt?: string; status: string }> }>).flatMap((stage) => stage.tasks)).filter((task) => task.dueAt && task.dueAt < new Date().toISOString().slice(0, 10) && !['COMPLETED', 'NOT_APPLICABLE'].includes(task.status)).length, recentCases: clone(recentCases) });
+    }
+    if (path === '/lifecycle/me') { const self = demoEmployeeRecord() ?? employees[0]!; return json(clone(cases.filter((item) => (item.employeeProfile as { id?: string }).id === self.id))); }
+    if (path.startsWith('/lifecycle/cases')) {
+      const caseId = path.split('/').filter(Boolean)[2];
+      if (method === 'GET' && caseId) { const item = cases.find((row) => row.id === caseId); return item ? json(clone(item)) : json({ message: 'Lifecycle case not found.' }, 404); }
+      if (method === 'GET') { const query = new URL(path, 'https://prototype.invalid').searchParams; const filtered = cases.filter((item) => (!query.has('type') || query.get('type') === 'ALL' || item.type === query.get('type')) && (!query.has('status') || query.get('status') === 'ALL' || item.status === query.get('status')) && (!query.has('search') || JSON.stringify(item.employeeProfile).toLowerCase().includes(query.get('search')!.toLowerCase()))); return json({ items: clone(filtered), data: clone(filtered), total: filtered.length, meta: { page: 1, pageSize: filtered.length, total: filtered.length, totalPages: 1 } }); }
+    }
+    if (method === 'POST' && (path.endsWith('/onboarding') || path.endsWith('/offboarding'))) {
+      const employee = employees.find((item) => item.id === body.employeeProfileId) ?? employees[6]!;
+      const caseId = `lifecycle-case-${Date.now()}`;
+      const created = { id: caseId, type: path.endsWith('/onboarding') ? 'ONBOARDING' : 'OFFBOARDING', status: 'NOT_STARTED', title: `${path.endsWith('/onboarding') ? 'Onboarding' : 'Offboarding'} · ${employee.name}`, effectiveDate: String(body.effectiveDate ?? new Date().toISOString().slice(0, 10)), progress: 0, employeeProfile: { id: employee.id, employeeId: employee.employeeId, userId: employee.user.id, employmentStatus: employee.employmentStatus, department: employee.department, designation: employee.designation, user: employee.user }, approvals: [], stages: [], events: [] } as MockRecord;
+      cases.unshift(created); return json(clone(created), 201);
+    }
     return json({ success: true, items: [] });
   }
   if (path === '/recruitment/dashboard') return json({ jobs: { total: (lists['job-openings'] ?? []).length, active: (lists['job-openings'] ?? []).filter((job) => ['ACTIVE', 'OPEN', 'PUBLISHED'].includes(String(job.status))).length }, candidates: { total: (lists.candidates ?? []).length }, applications: { total: (lists.applications ?? []).length, pending: (lists.applications ?? []).filter((app) => !['HIRED', 'REJECTED'].includes(String(app.status ?? app.stage))).length }, interviews: { total: (lists.interviews ?? []).length, upcoming: 2 }, offers: { pending: (lists.offers ?? []).length } });
@@ -365,7 +493,6 @@ function responseFor(pathname: string, init: RequestInit) {
   if (path.startsWith('/reports/documents')) return json({ completion: { pending: 4, missing: 2, rejected: 1 } });
   if (path.startsWith('/reports/payroll')) return json({ totals: { processedRecords: employees.length }, byStatus: [{ status: 'READY', count: employees.length }] });
   if (path.startsWith('/reports/vendors')) return json({ purchases: { count: 6, totalAmount: 485000 }, note: 'Sample vendor totals' });
-  if (path.startsWith('/projects/stats/summary')) return json({ projects: projects.length, active: projects.length, completed: 0, tasks: 24 });
   if (path === '/attendance/shifts' || path.startsWith('/attendance/shifts?')) return json(clone(lists.shifts ?? []));
   if (path === '/attendance/shift-assignments' || path.startsWith('/attendance/shift-assignments?')) return json(clone(lists['shift-assignments'] ?? []));
   if (path.startsWith('/engagement/birthdays')) return json([{ id: 'birthday-1', employeeName: 'Aarav Sharma', department: 'Engineering', date: '2026-12-22', daysUntil: 5 }, { id: 'birthday-2', employeeName: 'Meera Kapoor', department: 'Marketing', date: '2026-12-29', daysUntil: 12 }]);
@@ -413,13 +540,47 @@ function responseFor(pathname: string, init: RequestInit) {
     return json({ data: applications, items: applications, requests: applications, meta: { page: 1, pageSize: applications.length, total: applications.length, totalPages: 1 } });
   }
   if (path.includes('/payroll')) { const self = demoEmployeeRecord(); const records = (lists['payroll-records'] ?? []).filter((record) => !self || (record as { employeeProfile?: { id?: string } }).employeeProfile?.id === self.id); const gross = records.reduce((sum, record) => sum + Number((record as { grossPay?: number }).grossPay ?? 0), 0); const net = records.reduce((sum, record) => sum + Number((record as { netPay?: number }).netPay ?? 0), 0); return json(path.includes('dashboard') ? { totalEmployees: self ? 1 : records.length, totalGross: gross, totalNet: net, period: 'December 2026', records, summary: { grossPay: gross, netPay: net, employeeCount: self ? 1 : records.length } } : { data: records, items: records, records, periods: [{ id: 'period-2026-12', name: 'December 2026', status: 'READY' }], meta: { page: 1, pageSize: 20, total: records.length, totalPages: 1 } }); }
+  if (path.startsWith('/subscriptions/')) {
+    if (!canDemo('subscriptions.view')) return json({ message: 'Your role cannot access subscription management.' }, 403);
+    const monthlyPrice = { id: 'price-enterprise-monthly', amountMinor: 249900, currency: 'INR', billingInterval: 'MONTHLY' as const };
+    const yearlyPrice = { id: 'price-enterprise-yearly', amountMinor: 2499000, currency: 'INR', billingInterval: 'YEARLY' as const };
+    const plan = { id: 'plan-1', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', tierRank: 3, isActive: true, entitlements: { maxEmployees: 500, maxUsers: 500, maxStorageMb: 50000, modules: ['employees', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'documents', 'reports', 'policy-compliance', 'asset-management', 'onboarding-offboarding'] }, prices: [monthlyPrice, yearlyPrice] };
+    if (path === '/subscriptions/current') return json({ subscription: { id: 'subscription-1', status: 'ACTIVE', accessRestricted: false, renewalRequired: false, intentionallyPaused: false, startsAt: '2026-01-01T00:00:00.000Z', expiresAt: '2027-01-31T23:59:59.000Z', graceEndsAt: null, plan: { id: plan.id, key: plan.key, name: plan.name, tierRank: plan.tierRank }, scheduledChange: null, price: monthlyPrice, entitlements: plan.entitlements }, usage: { billableUsers: employees.length, employeeCount: employees.length, userLimit: 500, employeeLimit: 500, availableSeats: 500 - employees.length, availableEmployees: 500 - employees.length, perUserMonthlyFeeMinor: null, flatMonthlyFeeMinor: monthlyPrice.amountMinor, monthlyTotalMinor: monthlyPrice.amountMinor, billingTotalMinor: monthlyPrice.amountMinor, billingInterval: 'MONTHLY', isWithinLimit: true, isWithinEmployeeLimit: true }, daysRemaining: 44 });
+    if (path === '/subscriptions/plans') return json([plan]);
+    if (path === '/subscriptions/history' || path === '/subscriptions/payments') return json([]);
+    if (path.includes('/checkout')) return json({ message: 'Checkout is unavailable in the static demo. No payment was started.' }, 400);
+    if (path === '/subscriptions/downgrade' || path === '/subscriptions/downgrade/cancel') return json({ message: 'Plan scheduling is unavailable in the static demo.' }, 400);
+    return json({ message: 'Subscription route not found.' }, 404);
+  }
   if (path.includes('/subscription') || path.includes('/products') || path.includes('/plans')) return json({ subscription: { plan: { name: 'Enterprise', key: 'enterprise' }, status: 'ACTIVE', accessRestricted: false, currentPeriodEnd: '2027-01-31' }, plans: lists.plans, items: lists.plans });
-  if (path.startsWith('/assets') && method === 'GET') {
+  if (path.startsWith('/assets')) {
+    const sessionRole = demoSession()?.role;
+    const manager = canDemo('assets.manage');
+    if (!sessionRole) return json({ message: 'Sign in to view assets.' }, 401);
+    if (path.startsWith('/assets/management') && !manager) return json({ message: 'Your role cannot manage organization assets.' }, 403);
+    if (sessionRole === 'platform_admin') return json({ message: 'Assets are managed within an organization workspace.' }, 403);
+    if (path === '/assets/me' && sessionRole !== 'employee') return json({ message: 'This asset view is for employee accounts.' }, 403);
+    if (sessionRole === 'employee' && writeMethods.includes(method) && !path.endsWith('/requests')) return json({ message: 'Employees can only submit asset requests.' }, 403);
+    const assets = lists.assets ?? (lists.assets = []);
+    const requests = lists['asset-requests'] ?? (lists['asset-requests'] = []);
     const self = demoEmployeeRecord();
-    const ownAssets = (lists.assets ?? []).filter((asset) => !self || (asset as { assignedTo?: { id?: string } }).assignedTo?.id === self.id);
-    const id = path.split('/').filter(Boolean).at(-1);
-    if (id && id !== 'assets') { const asset = ownAssets.find((item) => item.id === id); return asset ? json(clone(asset)) : json({ message: 'Asset not found.' }, 404); }
-    return json({ data: clone(ownAssets), items: clone(ownAssets), total: ownAssets.length });
+    const visible = () => assets.filter((asset) => !self || (asset.employeeProfileId === self.id));
+    const parts = path.split('/').filter(Boolean);
+    if (method === 'GET' && path === '/assets/management') return json(clone(assets));
+    if (method === 'GET' && path === '/assets/management/employees') return json(employees.map((employee) => ({ id: employee.id, employeeId: employee.employeeId, firstName: employee.firstName, lastName: employee.lastName, email: employee.email })));
+    if (method === 'GET' && path === '/assets/management/requests') return json(clone(requests));
+    if (method === 'GET' && path === '/assets/me') return json({ assets: clone(visible()), requests: clone(requests.filter((request) => request.employeeProfileId === (self?.id ?? employees[0]!.id))) });
+    if (method === 'POST' && path === '/assets') { const created = { id: `asset-${Date.now()}`, name: String(body.name ?? 'New asset'), category: String(body.category ?? 'Equipment'), tagNumber: String(body.tagNumber ?? ''), assetTag: String(body.tagNumber ?? ''), serialNumber: body.serialNumber ?? null, condition: String(body.condition ?? 'NEW'), status: 'AVAILABLE', employeeProfileId: null, employeeId: null, firstName: null, lastName: null, department: null, departmentName: null, purchaseDate: new Date().toISOString().slice(0, 10), warrantyExpiry: null, assignedAt: null, assignmentId: null }; assets.unshift(created); return json(clone(created), 201); }
+    if (method === 'POST' && path === '/assets/assignments/bulk') { const rows = Array.isArray(body.assignments) ? body.assignments as Array<{ assetId: string; employeeProfileId: string }> : []; let assignedCount = 0; for (const assignment of rows) { const asset = assets.find((row) => row.id === assignment.assetId); const employee = employees.find((row) => row.id === assignment.employeeProfileId); if (asset && employee) { Object.assign(asset, { employeeProfileId: employee.id, employeeId: employee.employeeId, firstName: employee.firstName, lastName: employee.lastName, department: employee.department.name, departmentName: employee.department.name, assignedTo: employee, assignedAt: new Date().toISOString(), assignmentId: `assignment-${Date.now()}`, status: 'ASSIGNED' }); assignedCount++; } } return json({ assignedCount }); }
+    if (method === 'POST' && parts.length === 3 && parts[2] === 'assignments') { const asset = assets.find((row) => row.id === parts[1]); const employee = employees.find((row) => row.id === body.employeeProfileId); if (!asset || !employee) return json({ message: 'Choose a valid asset and employee.' }, 404); Object.assign(asset, { employeeProfileId: employee.id, employeeId: employee.employeeId, firstName: employee.firstName, lastName: employee.lastName, department: employee.department.name, departmentName: employee.department.name, assignedTo: employee, assignedAt: new Date().toISOString(), assignmentId: `assignment-${Date.now()}`, status: 'ASSIGNED' }); return json({ id: asset.assignmentId, assetId: asset.id, employeeProfileId: employee.id }, 201); }
+    if (method === 'POST' && parts.length === 3 && parts[2] === 'requests') { const asset = visible().find((row) => row.id === parts[1]); if (!asset) return json({ message: 'Asset not found.' }, 404); const created = { id: `asset-request-${Date.now()}`, employeeProfileId: self?.id ?? employees[0]!.id, employeeId: self?.employeeId ?? employees[0]!.employeeId, firstName: self?.firstName ?? employees[0]!.firstName, lastName: self?.lastName ?? employees[0]!.lastName, assetId: asset.id, assetName: asset.name, tagNumber: asset.tagNumber, requestType: body.requestType ?? 'ISSUE', description: body.description ?? '', status: 'PENDING', createdAt: new Date().toISOString() }; requests.unshift(created); return json(clone(created), 201); }
+    if (method === 'PATCH' && parts.length === 4 && parts[1] === 'management' && parts[2] === 'requests') { const request = requests.find((row) => row.id === parts[3]); if (!request) return json({ message: 'Asset request not found.' }, 404); Object.assign(request, body); return json(clone(request)); }
+    const assetId = parts[1];
+    const asset = visible().find((row) => row.id === assetId);
+    if (!asset) return json({ message: 'Asset not found.' }, 404);
+    if (method === 'GET') return json(clone(asset));
+    if (method === 'PATCH') { Object.assign(asset, body); return json(clone(asset)); }
+    return json({ message: 'Asset route not found.' }, 404);
   }
   if (path.includes('/global-search')) {
     const query = new URL(path, 'https://prototype.invalid').searchParams.get('q')?.trim().toLowerCase() ?? '';
@@ -458,19 +619,68 @@ function responseFor(pathname: string, init: RequestInit) {
   if (path === '/engagement' || path.startsWith('/engagement?')) return json({ data: lists.announcements.map((post) => ({ id: post.id, type: 'ANNOUNCEMENT', status: 'PUBLISHED', title: post.title, content: post.body, createdAt: post.createdAt, createdBy: { firstName: 'Ananya', lastName: 'Iyer' } })), birthdays: [{ id: 'birthday-1', employeeName: 'Aarav Sharma', department: 'Engineering', date: '2026-12-22', daysUntil: 5 }], meta: { page: 1, pageSize: 5, total: 1, totalPages: 1 } });
   if (path.startsWith('/engagement/audience-options')) return json({ employees, departments, designations: employees.map((employee) => ({ id: employee.designation.id, name: employee.designation.name, department: employee.department })), roles: [{ id: 'role-employee', key: 'employee', name: 'Employee' }, { id: 'role-hr', key: 'hr_manager', name: 'HR Manager' }] });
   if (path.includes('/organization/languages')) return json([{ code: 'en', name: 'English' }, { code: 'hi', name: 'Hindi' }]);
+  if (path === '/account-access' || path === '/account-access/history' || path.startsWith('/account-access/')) {
+    const session = demoSession();
+    if (!session || !['org_admin', 'hr_manager'].includes(session.role ?? '')) return json({ message: 'Only organization administrators and HR managers can manage account access.' }, 403);
+    const defaultAccessRows = employees.map((employee, index) => ({
+      userId: employee.user.id, employeeId: employee.employeeId, department: employee.department.name,
+      employmentStatus: employee.employmentStatus, accountAccessStatus: index === 19 ? 'BLOCKED' : 'ACTIVE',
+      accountStatus: 'ACTIVE', invitationStatus: 'ACCEPTED', invitationDeliveryStatus: 'DELIVERED',
+      invitationSentAt: `2026-01-${String((index % 27) + 1).padStart(2, '0')}T09:00:00.000Z`, invitationExpiresAt: null,
+      lastLoginAt: index % 7 === 0 ? null : `2026-12-${String((index % 17) + 1).padStart(2, '0')}T08:30:00.000Z`,
+      accountCreatedAt: employee.hireDate, blockedAt: index === 19 ? '2026-12-12T10:00:00.000Z' : null,
+      blockingReason: index === 19 ? 'Temporary review of an unusual sign-in.' : null,
+      blockedBy: index === 19 ? { firstName: 'Ananya', lastName: 'Iyer' } : null,
+      role: index === 1 ? { key: 'org_admin', name: 'Organization Admin' } : index === 13 ? { key: 'hr_manager', name: 'HR Manager' } : { key: 'employee', name: 'Employee' },
+      user: { firstName: employee.firstName, lastName: employee.lastName, email: employee.email, avatarUrl: employee.user.avatarUrl },
+    })) as MockRecord[];
+    const accessRows = Array.isArray(lists['account-access']) ? lists['account-access'] as MockRecord[] : (lists['account-access'] = defaultAccessRows);
+    const defaultAccessHistory = [{ id: 'access-history-1', action: 'BLOCK', reason: 'Temporary review of an unusual sign-in.', createdAt: '2026-12-12T10:00:00.000Z', actorUser: { firstName: 'Ananya', lastName: 'Iyer' }, targetUser: { firstName: employees[19]!.firstName, lastName: employees[19]!.lastName, email: employees[19]!.email } }];
+    const accessHistory = (Array.isArray(lists['account-access-history']) ? lists['account-access-history'] : (lists['account-access-history'] = defaultAccessHistory)) as MockRecord[];
+    if (method === 'GET' && path === '/account-access') return json(clone(accessRows));
+    if (method === 'GET' && path === '/account-access/history') return json(clone(accessHistory));
+    const parts = path.split('/').filter(Boolean);
+    const row = accessRows.find((item) => item.userId === parts[1]);
+    const action = parts[2];
+    if (!row) return json({ message: 'Employee account was not found.' }, 404);
+    if (method !== 'POST') return json({ message: 'Unsupported account access action.' }, 405);
+    const isHrManager = session.id === employees[13]!.user.id;
+    const actor = isHrManager ? { firstName: employees[13]!.firstName, lastName: employees[13]!.lastName } : { firstName: employees[1]!.firstName, lastName: employees[1]!.lastName };
+    if (isHrManager && (row.role as { key?: string } | undefined)?.key !== 'employee') return json({ message: 'HR managers can only change employee account access.' }, 403);
+    if (action === 'block' || action === 'unblock') {
+      row.accountAccessStatus = action === 'block' ? 'BLOCKED' : 'ACTIVE';
+      row.blockedAt = action === 'block' ? new Date().toISOString() : null;
+      row.blockingReason = action === 'block' ? String(body.reason ?? 'Access temporarily restricted in this demo.') : null;
+      row.blockedBy = action === 'block' ? actor : null;
+      const accountUser = row.user as { firstName: string; lastName: string; email: string };
+      accessHistory.unshift({ id: `access-history-${Date.now()}`, action: action === 'block' ? 'BLOCK' : 'UNBLOCK', reason: row.blockingReason as string | null, createdAt: new Date().toISOString(), actorUser: actor, targetUser: { firstName: accountUser.firstName, lastName: accountUser.lastName, email: accountUser.email } });
+      return json({ success: true, message: 'Account access updated in this demo.' });
+    }
+    if (action === 'invitation' || action === 'password-reset') return json({ status: 'DISABLED', message: 'Email delivery is not configured in this static demo.' });
+    if (action === 'deactivate' || action === 'reactivate') {
+      row.accountStatus = action === 'deactivate' ? 'DEACTIVATED' : 'ACTIVE';
+      return json({ success: true, accountStatus: row.accountStatus });
+    }
+    return json({ message: 'Unsupported account access action.' }, 404);
+  }
   if (path.startsWith('/settings/personal')) {
     const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { id?: string; email?: string; firstName?: string; lastName?: string; avatarUrl?: string | null } | null;
+    const securityKey = `hrm-prototype-security-state-${session?.id ?? 'signed-out'}`;
     let personal: Record<string, unknown> = {};
     try { personal = JSON.parse(localStorage.getItem('hrm-prototype-personal-settings') ?? '{}') as Record<string, unknown>; } catch { personal = {}; }
+    let security: { lastPasswordChangedAt: string | null; events: Array<{ id: string; action: string; createdAt: string; ipAddress: string | null; userAgent: string | null }>; revokedSessionIds: string[] } = { lastPasswordChangedAt: null, events: [], revokedSessionIds: [] };
+    try { security = { ...security, ...JSON.parse(localStorage.getItem(securityKey) ?? '{}') } as typeof security; } catch { /* Use the deterministic demo defaults. */ }
+    const sessions = [{ id: 'session-current', isCurrent: true, userAgent: 'This browser · Current device', ipAddress: 'Not recorded', createdAt: new Date().toISOString(), expiresAt: '2027-01-17T00:00:00.000Z' }, { id: 'session-laptop', isCurrent: false, userAgent: 'Chrome · Bengaluru office', ipAddress: 'Not recorded', createdAt: '2026-12-17T08:30:00.000Z', expiresAt: '2027-01-17T08:30:00.000Z' }].filter((session) => session.isCurrent || !security.revokedSessionIds.includes(session.id));
     if (path === '/settings/personal' && ['PATCH', 'PUT'].includes(method)) {
       personal = { ...personal, ...body };
       localStorage.setItem('hrm-prototype-personal-settings', JSON.stringify(personal));
       return json(personal);
     }
-    if (path.endsWith('/sessions') && method === 'GET') return json([{ id: 'session-current', isCurrent: true, browser: 'This browser', createdAt: new Date().toISOString(), expiresAt: '2027-01-17T00:00:00.000Z', lastActiveAt: new Date().toISOString() }]);
-    if (path.includes('/security-activity')) return json({ profile: { ...organizationUser().user, ...personal, avatarUrl: session?.avatarUrl !== undefined ? session.avatarUrl : organizationUser().user.avatarUrl }, sessions: [{ id: 'session-current', isCurrent: true, browser: 'This browser', lastActiveAt: new Date().toISOString() }], activities: [], revokedCount: 1 });
-    if (path.includes('/sessions/')) return json({ success: true, revokedCount: 1 });
-    if (path.endsWith('/password')) return json({ success: true, message: 'Password updated in this demo.' });
+    if (path.endsWith('/sessions') && method === 'GET') return json(sessions);
+    if (path.includes('/security-activity')) return json({ lastPasswordChangedAt: security.lastPasswordChangedAt, events: clone(security.events) });
+    if (path.endsWith('/sessions/revoke-others') && method === 'POST') { const revokedCount = sessions.filter((item) => !item.isCurrent).length; security.revokedSessionIds = [...new Set([...security.revokedSessionIds, ...sessions.filter((item) => !item.isCurrent).map((item) => item.id)])]; localStorage.setItem(securityKey, JSON.stringify(security)); return json({ success: true, revokedCount }); }
+    if (path.includes('/sessions/') && method === 'DELETE') { const id = decodeURIComponent(path.split('/').at(-1) ?? ''); if (id !== 'session-current' && sessions.some((item) => item.id === id)) security.revokedSessionIds = [...new Set([...security.revokedSessionIds, id])]; localStorage.setItem(securityKey, JSON.stringify(security)); return json({ success: true, revokedCount: 1 }); }
+    if (path.endsWith('/password') && ['PATCH', 'POST'].includes(method)) { security.lastPasswordChangedAt = new Date().toISOString(); security.events.unshift({ id: `security-event-${Date.now()}`, action: 'password.changed', createdAt: security.lastPasswordChangedAt, ipAddress: null, userAgent: 'Current browser' }); security.revokedSessionIds = [...new Set([...security.revokedSessionIds, ...sessions.filter((item) => !item.isCurrent).map((item) => item.id)])]; localStorage.setItem(securityKey, JSON.stringify(security)); return json({ success: true, message: 'Password change recorded in this demo. No password is stored.' }); }
     return json({ ...personal, profilePhoto: session?.avatarUrl !== undefined ? session.avatarUrl : personal.profilePhoto ?? organizationUser().user.avatarUrl, firstName: personal.firstName ?? session?.firstName ?? organizationUser().user.firstName, lastName: personal.lastName ?? session?.lastName ?? organizationUser().user.lastName, email: session?.email ?? organizationUser().user.email, user: { ...organizationUser().user, ...personal, avatarUrl: session?.avatarUrl !== undefined ? session.avatarUrl : organizationUser().user.avatarUrl } });
   }
   if (path.includes('/settings/organization/roles')) return json([{ id: 'role-admin', name: 'Organization Admin', key: 'org_admin', permissionKeys: ['*'], isSystem: true }, { id: 'role-hr', name: 'HR Manager', key: 'hr_manager', permissionKeys: ['employees.read', 'leave.manage'], isSystem: false }]);
@@ -496,23 +706,34 @@ function responseFor(pathname: string, init: RequestInit) {
     const route = new URL(path, 'https://prototype.invalid').pathname;
     const key = route.includes('/tasks') ? 'tasks' : resourceFor(route);
     const self = demoEmployeeRecord();
+    const role = demoSession()?.role;
+    if (!role || role === 'platform_admin' || (role === 'hr_manager' && !canDemo('projects.view') && !canDemo('projects.manage'))) return json({ message: 'Your role cannot access this project workspace.' }, role ? 403 : 401);
+    if (route === '/projects/members') return json(employees.map((employee) => ({ user: { id: employee.user.id, firstName: employee.firstName, lastName: employee.lastName, email: employee.email, avatarUrl: employee.user.avatarUrl } })));
     const ownProjects = (lists.projects ?? []).filter((project) => !self || (project as { members?: Array<{ user?: { id?: string } }> }).members?.some((member) => member.user?.id === self.user.id));
     const value = key === 'projects' && self ? ownProjects : lists[key] ?? [];
     if (route === '/projects/stats' || route === '/projects/stats/summary') {
       const visibleProjects = self ? ownProjects : lists.projects ?? [];
       const visibleTasks = self ? (lists.tasks ?? []).filter((task) => (task as { assignees?: Array<{ id?: string }> }).assignees?.some((assignee) => assignee.id === self.id)) : lists.tasks ?? [];
       const completedProjects = visibleProjects.filter((project) => (project as { status?: string }).status === 'COMPLETED');
-      const activeProjects = visibleProjects.filter((project) => (project as { status?: string }).status === 'IN_PROGRESS');
+      const activeProjects = visibleProjects.filter((project) => ['ACTIVE', 'IN_PROGRESS'].includes(String((project as { status?: string }).status)));
       const completedTasks = visibleTasks.filter((task) => (task as { status?: string }).status === 'COMPLETED');
-      return json({ projects: visibleProjects.length, activeProjects: activeProjects.length, completedProjects: completedProjects.length, overdueProjects: 0, totalTasks: visibleTasks.length, completedTasks: completedTasks.length, inProgressTasks: visibleTasks.filter((task) => (task as { status?: string }).status === 'IN_PROGRESS').length, overdueTasks: 0, assignedTasks: self ? visibleTasks.length : visibleTasks.filter((task) => Boolean((task as { assignees?: unknown[] }).assignees?.length)).length, projectProgress: visibleProjects.map((project) => ({ id: project.id, name: project.name, code: project.code, status: project.status, deadline: (project as { dueDate?: string }).dueDate ?? null, totalTasks: (project as { taskCount?: number }).taskCount ?? 0, completedTasks: (project as { completedCount?: number }).completedCount ?? 0, progress: (project as { progress?: number }).progress ?? 0 })), upcomingDeadlines: [], recentActivity: [] });
+      const dateLimit = new Date().toISOString().slice(0, 10);
+      const overdueProjects = visibleProjects.filter((project) => { const due = String((project as { deadline?: string; dueDate?: string }).deadline ?? (project as { dueDate?: string }).dueDate ?? ''); return due && due < dateLimit && !['COMPLETED', 'CANCELLED'].includes(String(project.status)); });
+      const overdueTasks = visibleTasks.filter((task) => { const due = String((task as { dueDate?: string }).dueDate ?? ''); return due && due < dateLimit && task.status !== 'COMPLETED'; });
+      const projectProgress = visibleProjects.map((project) => { const tasks = visibleTasks.filter((task) => (task as { projectId?: string }).projectId === project.id); const completed = tasks.filter((task) => task.status === 'COMPLETED').length; return { id: String(project.id), name: String(project.name), code: String(project.code ?? ''), status: String(project.status), deadline: (project as { deadline?: string; dueDate?: string }).deadline ?? (project as { dueDate?: string }).dueDate ?? null, totalTasks: tasks.length, completedTasks: completed, progress: tasks.length ? Math.round(completed / tasks.length * 100) : 0 }; });
+      return json({ projects: visibleProjects.length, activeProjects: activeProjects.length, completedProjects: completedProjects.length, overdueProjects: overdueProjects.length, totalTasks: visibleTasks.length, completedTasks: completedTasks.length, inProgressTasks: visibleTasks.filter((task) => (task as { status?: string }).status === 'IN_PROGRESS').length, overdueTasks: overdueTasks.length, assignedTasks: visibleTasks.filter((task) => Boolean((task as { assignees?: unknown[] }).assignees?.length)).length, projectProgress, upcomingDeadlines: [], recentActivity: [] });
     }
     const id = route.split('/').filter(Boolean).at(-1);
-    if (method === 'GET' && key === 'projects' && id && id !== 'projects') { const item = ownProjects.find((project) => (project as { id?: string }).id === id); return item ? json(clone(item)) : json({ message: 'Project not found.' }, 404); }
+    if (method === 'GET' && key === 'projects' && id && id !== 'projects') { const item = ownProjects.find((project) => (project as { id?: string }).id === id); if (!item) return json({ message: 'Project not found.' }, 404); const tasks = (lists.tasks ?? []).filter((task) => (task as { projectId?: string }).projectId === id); const completed = tasks.filter((task) => task.status === 'COMPLETED').length; const progress = tasks.length ? Math.round(tasks.reduce((sum, task) => sum + Number((task as { progress?: number }).progress ?? (task.status === 'COMPLETED' ? 100 : task.status === 'IN_PROGRESS' ? 55 : 0)), 0) / tasks.length) : 0; return json({ ...clone(item), deadline: (item as { deadline?: string; dueDate?: string }).deadline ?? (item as { dueDate?: string }).dueDate ?? null, taskCount: tasks.length, completedCount: completed, progress, tasks: clone(tasks), activity: [] }); }
     if (key === 'tasks' && self) {
+      const query = new URL(path, 'https://prototype.invalid').searchParams;
       const ownTasks = (lists.tasks ?? []).filter((task) => (task as { assignees?: Array<{ id?: string }> }).assignees?.some((assignee) => assignee.id === self.id));
-      return json(clone(ownTasks));
+      const filtered = ownTasks.filter((task) => (!query.has('projectId') || task.projectId === query.get('projectId')) && (!query.has('status') || task.status === query.get('status')) && (!query.has('search') || `${task.title} ${task.description}`.toLowerCase().includes(query.get('search')!.toLowerCase())));
+      return json(clone(filtered));
     }
-    return json(key === 'projects' ? { items: clone(value), projects: clone(value), total: value.length } : clone(value));
+    if (key === 'tasks') { const query = new URL(path, 'https://prototype.invalid').searchParams; const filtered = value.filter((task) => (!query.has('projectId') || task.projectId === query.get('projectId')) && (!query.has('status') || task.status === query.get('status')) && (!query.has('search') || `${task.title} ${task.description}`.toLowerCase().includes(query.get('search')!.toLowerCase()))); return json(clone(filtered)); }
+    if (key === 'projects') { const query = new URL(path, 'https://prototype.invalid').searchParams; const filtered = value.filter((project) => (!query.has('status') || project.status === query.get('status') || (query.get('status') === 'ACTIVE' && project.status === 'IN_PROGRESS')) && (!query.has('priority') || project.priority === query.get('priority')) && (!query.has('search') || `${project.name} ${project.code} ${project.description}`.toLowerCase().includes(query.get('search')!.toLowerCase()))); const perPage = Number(query.get('limit') ?? 100); const page = Number(query.get('page') ?? 1); const pageItems = filtered.slice((page - 1) * perPage, page * perPage).map((project) => { const projectTasks = (lists.tasks ?? []).filter((task) => task.projectId === project.id); const completed = projectTasks.filter((task) => task.status === 'COMPLETED').length; const progress = projectTasks.length ? Math.round(projectTasks.reduce((sum, task) => sum + Number((task as { progress?: number }).progress ?? (task.status === 'COMPLETED' ? 100 : task.status === 'IN_PROGRESS' ? 55 : 0)), 0) / projectTasks.length) : 0; return { ...project, startDate: project.startDate ?? '2026-11-01', deadline: project.deadline ?? project.dueDate ?? null, taskCount: projectTasks.length, completedCount: completed, progress }; }); return json({ items: clone(pageItems), projects: clone(pageItems), total: filtered.length }); }
+    return json(clone(value));
   }
   if (path.includes('/performance')) {
     const route = new URL(path, 'https://prototype.invalid').pathname;
@@ -546,7 +767,7 @@ function responseFor(pathname: string, init: RequestInit) {
   if (path.startsWith('/platform/')) {
     const now = new Date().toISOString();
     const organization = { id: prototypeOrganization.id, name: prototypeOrganization.name, email: 'people@suryatech.in', slug: prototypeOrganization.slug, status: 'ACTIVE', createdAt: '2024-04-15T09:00:00.000Z', updatedAt: now, _count: { memberships: employees.length, employeeProfiles: employees.length } };
-    const plans = [{ id: 'plan-1', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', isActive: true, product: { slug: 'people-pilot-hrm', name: 'People Pilot HRM', isActive: true }, entitlements: { maxEmployees: 500, maxStorageMb: 50000, modules: ['employees', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'documents', 'reports'] }, prices: [{ id: 'price-monthly', billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR', version: 1, isActive: true }] }];
+    const plans = [{ id: 'plan-1', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', isActive: true, product: { slug: 'people-pilot-hrm', name: 'Suryatech HRM', isActive: true }, entitlements: { maxEmployees: 500, maxStorageMb: 50000, modules: ['employees', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'documents', 'reports'] }, prices: [{ id: 'price-monthly', billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR', version: 1, isActive: true }] }];
     const users = [{ id: 'demo-platform-admin', email: 'devika.shah@demo.suryatech.in', firstName: 'Devika', lastName: 'Shah', timeZone: 'Asia/Kolkata', locale: 'en', isActive: true, createdAt: '2024-01-01T09:00:00.000Z', updatedAt: now, platformRole: { id: 'platform-admin-role', key: 'platform_admin', name: 'Platform Admin', scope: 'PLATFORM' } }];
     const parts = path.split('/').filter(Boolean);
     if (path === '/platform/me') return json({ ...users[0], platformPermissions: ['platform.tenants.view', 'platform.tenants.manage', 'platform.plans.manage'] });

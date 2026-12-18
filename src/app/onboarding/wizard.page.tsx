@@ -22,7 +22,7 @@ export default function OnboardingWizard() {
     <div className="min-h-screen bg-white text-slate-900">
       <header className="border-b border-sidebar-border bg-sidebar text-sidebar-foreground">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <Link href="/" aria-label="People Pilot home"><BrandLogo className="h-11 w-44 rounded-md" /></Link>
+          <Link href="/" aria-label="Suryatech home"><BrandLogo className="h-11 w-44 rounded-md" /></Link>
           <nav className="hidden gap-6 text-sm font-medium text-slate-200 md:flex">
             <Link href="/" className="hover:text-amber-400">Home</Link>
             <Link href="/features">Features</Link>
