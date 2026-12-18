@@ -201,7 +201,7 @@ export default function ReportsDashboard({ initialSection = 'overview' }: { init
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [permissions, setPermissions] = useState<string[]>([]);
-  const [exportFormat, setExportFormat] = useState<'csv' | 'xlsx' | 'pdf'>('csv');
+  const exportFormat = 'csv' as const;
   const [selectedReport, setSelectedReport] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -376,7 +376,7 @@ export default function ReportsDashboard({ initialSection = 'overview' }: { init
     return [];
   }) : [], [payload]);
   const currentLibrary = REPORT_LIBRARY[active] ?? [];
-  const visibleCategories = CATEGORIES.filter((category) => sections.includes(category.key) && (role === 'org_admin' || permissions.includes(category.permission)) && (planModules === null || planModules.includes(category.module)));
+  const visibleCategories = CATEGORIES.filter((category) => sections.includes(category.key) && (role === 'org_admin' || permissions.includes('*') || permissions.includes(category.permission)) && (planModules === null || planModules.includes(category.module)));
   const availableReportCount = visibleCategories.reduce((total, category) => total + (REPORT_LIBRARY[category.key] ?? []).length, 0);
   const selectedReportDefinition = currentLibrary.find((report) => report.id === selectedReport);
   const reportTables = useMemo(() => {
@@ -447,7 +447,7 @@ export default function ReportsDashboard({ initialSection = 'overview' }: { init
       <div><button type="button" onClick={() => selectSection('overview')} className="text-xs text-muted-foreground hover:text-primary">Reports <span aria-hidden="true">/</span></button><h1 className="mt-1 text-xl font-semibold text-foreground">{LABELS[active] ?? active} Report</h1><p className="mt-1 text-sm text-muted-foreground">{CATEGORIES.find((item) => item.key === active)?.description ?? 'Reporting workspace'} | {dateRange.from} to {dateRange.to}</p></div>
       <div className="flex items-center gap-2">
         {active !== 'personal' && active !== 'platform' && role !== 'employee' && <div className="relative"><button type="button" aria-expanded={filtersOpen} aria-controls="report-filters-popover" onClick={() => setFiltersOpen((open) => !open)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-muted"><Filter className="h-4 w-4"/>Filter{activeFilterCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">{activeFilterCount}</span>}</button></div>}
-        <select aria-label="Export format" value={exportFormat} onChange={(event) => setExportFormat(event.target.value as 'csv' | 'xlsx' | 'pdf')} className="h-10 rounded-lg border border-input bg-background px-2 text-sm text-foreground"><option value="csv">CSV</option><option value="xlsx">Excel</option><option value="pdf">PDF</option></select>
+        <select aria-label="Export format" value={exportFormat} disabled className="h-10 rounded-lg border border-input bg-background px-2 text-sm text-foreground disabled:opacity-100"><option value="csv">CSV</option></select>
         <button onClick={() => void exportReport()} disabled={!dateRange.valid} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm hover:brightness-95 disabled:opacity-50"><Download className="h-4 w-4"/>Export</button>
       </div>
     </header>}

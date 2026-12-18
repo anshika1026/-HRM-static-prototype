@@ -183,7 +183,7 @@ export default function EmployeeProfilePage() {
             {profile.user.avatarUrl
               ? <img src={resolveAvatarUrl(profile.user.avatarUrl, profile.user.id) ?? undefined} alt="Profile" className="h-16 w-16 rounded-full object-cover ring-2 ring-amber-100" />
               : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-500 to-amber-500 text-xl font-bold text-white">{profile.user.firstName[0]}{profile.user.lastName[0]}</div>}
-            <div><h2 className="text-lg font-semibold">Personal Information</h2><p className="text-sm text-muted-foreground">{profile.user.firstName} {profile.user.lastName} Â· {profile.user.email}</p></div>
+            <div><h2 className="text-lg font-semibold">Personal Information</h2><p className="text-sm text-muted-foreground">{profile.user.firstName} {profile.user.lastName} · {profile.user.email}</p></div>
           </div>
           {editing ? (
             <div className="grid gap-4 pt-5 sm:grid-cols-2">

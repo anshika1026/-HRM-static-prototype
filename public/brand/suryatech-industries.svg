@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 128" role="img" aria-labelledby="title">
-  <title id="title">Suryatech Industries</title>
+  <title id="title">S</title>
   <defs>
     <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0f766e"/>
@@ -8,6 +8,4 @@
   </defs>
   <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#mark)"/>
   <path d="M82 37c-7-8-18-12-31-12-18 0-30 9-30 23 0 14 10 20 29 24l9 2c9 2 13 4 13 9 0 6-6 9-16 9-12 0-23-5-31-13l-13 15c10 11 26 18 44 18 21 0 35-10 35-26 0-14-9-21-29-25l-10-2c-9-2-13-4-13-8 0-5 5-8 14-8 10 0 19 3 26 9z" fill="#fff"/>
-  <text x="152" y="62" fill="#102a43" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="36" font-weight="750" letter-spacing=".4">SURYATECH</text>
-  <text x="154" y="96" fill="#527080" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="600" letter-spacing="4">INDUSTRIES</text>
 </svg>

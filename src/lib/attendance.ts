@@ -10,6 +10,10 @@ export interface AttendanceRecord {
   date: string;
   checkInAt?: string | null;
   checkOutAt?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationAddress?: string | null;
+  locationSource?: string | null;
   status: AttendanceStatus;
   lateMinutes: number;
   actualWorkMinutes?: number | null;

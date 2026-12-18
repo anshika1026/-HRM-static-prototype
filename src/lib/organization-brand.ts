@@ -2,6 +2,6 @@
 export const ORGANIZATION_BRAND = {
   name: 'Suryatech Industries Pvt Ltd',
   shortName: 'Suryatech',
-  logoPath: '/brand/suryatech-industries.svg',
+  logoPath: '/brand/suryatech-mark.svg',
   markPath: '/brand/suryatech-mark.svg',
 } as const;

@@ -9,7 +9,7 @@ import { ProfileMenu } from './ProfileMenu';
 import { AuthUser } from '@/lib/auth';
 import { IconMenu, IconSun, IconMoon, IconSearch, IconX } from '@/components/ui/icons';
 import { apiFetch } from '@/lib/http';
-import { DashboardBrandLogo } from '@/components/branding/DashboardBrandLogo';
+import { OrganizationMark } from '@/components/branding/OrganizationMark';
 import Link from 'next/link';
 import { useLocale } from '@/components/providers/LocaleProvider';
 
@@ -104,7 +104,7 @@ export function Topbar({
         {user?.organization && <div className="flex min-w-0 shrink-0 items-center gap-2" aria-label={`${organizationName || user.organization.name} workspace`}>
           {organizationLogo
             ? <Image src={organizationLogo} alt="" width={32} height={32} unoptimized className="h-8 w-8 rounded-md object-contain" />
-            : <DashboardBrandLogo user={user} className="h-6 w-20" />}
+            : <OrganizationMark className="h-8 w-8" />}
           <span title={organizationName || user.organization.name} className="hidden max-w-[28vw] truncate text-sm font-semibold text-foreground sm:block xl:max-w-96">{organizationName || user.organization.name}</span>
         </div>}
 

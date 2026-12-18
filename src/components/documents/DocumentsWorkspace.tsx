@@ -9,7 +9,7 @@ import DocumentRequirements from './DocumentRequirements';
 import DocumentReports from './DocumentReports';
 import { readApi } from './document-api';
 
-type Section = 'employees' | 'requirements' | 'reports';
+type Section = 'employees' | 'requirements' | 'completion' | 'reports';
 
 export default function DocumentsWorkspace() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -26,14 +26,14 @@ export default function DocumentsWorkspace() {
 
   useEffect(() => {
     const requestedSection = new URLSearchParams(window.location.search).get('section');
-    if (requestedSection === 'requirements' || requestedSection === 'reports' || requestedSection === 'employees') setSection(requestedSection);
+    if (requestedSection === 'requirements' || requestedSection === 'completion' || requestedSection === 'reports' || requestedSection === 'employees') setSection(requestedSection);
   }, []);
 
   const isPlatform = user?.role === 'platform_admin' && !user.organization;
   const isEmployee = user?.role === 'employee';
   const isTenantManager = user?.role === 'org_admin' || user?.role === 'hr_manager';
-  const canView = user?.role === 'org_admin' || user?.permissions.includes('documents.view') === true;
-  const canManageRequirements = user?.role === 'org_admin' || user?.permissions.includes('documents.requirements.manage') === true;
+  const canView = user?.role === 'org_admin' || user?.permissions.includes('*') === true || user?.permissions.includes('documents.view') === true;
+  const canManageRequirements = user?.role === 'org_admin' || user?.permissions.includes('*') === true || user?.permissions.includes('documents.requirements.manage') === true;
 
   useEffect(() => {
     if (!isPlatform) return;
@@ -55,7 +55,8 @@ export default function DocumentsWorkspace() {
   const sections: Array<{ key: Section; label: string; visible: boolean }> = [
     { key: 'employees', label: 'Employee Documents', visible: true },
     { key: 'requirements', label: 'Requirements', visible: canManageRequirements },
-    { key: 'reports', label: 'Completion & Reports', visible: canView },
+    { key: 'completion', label: 'Completion', visible: canView },
+    { key: 'reports', label: 'Reports', visible: canView },
   ];
   const active = sections.some((item) => item.key === section && item.visible) ? section : 'employees';
   return <div className="space-y-5">
@@ -63,6 +64,7 @@ export default function DocumentsWorkspace() {
     <nav aria-label="Documents sections" className="flex flex-wrap gap-2 border-b border-border pb-3">{sections.filter((item) => item.visible).map((item) => <button key={item.key} type="button" onClick={() => setSection(item.key)} aria-current={active === item.key ? 'page' : undefined} className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${active === item.key ? 'bg-amber-600 text-white shadow-sm' : 'border border-border bg-card text-muted-foreground hover:text-foreground'}`}>{item.label}</button>)}</nav>
     {active === 'employees' && <EmployeeDocumentsList />}
     {active === 'requirements' && canManageRequirements && <DocumentRequirements />}
+    {active === 'completion' && <EmployeeDocumentsList completionView />}
     {active === 'reports' && <DocumentReports />}
   </div>;
 }

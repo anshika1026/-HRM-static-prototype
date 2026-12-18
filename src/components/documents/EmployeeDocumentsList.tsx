@@ -8,7 +8,7 @@ import { readApi } from './document-api';
 type EmployeeSummary = { employee: { id: string; employeeId: string; firstName: string; lastName: string; email: string; department: string | null; designation: string | null }; completion: { hasRequirements: boolean; overallPercent: number; missingMandatoryCount: number; pendingVerificationCount: number; rejectedCount: number } };
 type Listing = { items: EmployeeSummary[]; page: number; limit: number; total: number; pages: number };
 
-export default function EmployeeDocumentsList() {
+export default function EmployeeDocumentsList({ completionView = false }: { completionView?: boolean } = {}) {
   const [result, setResult] = useState<Listing>({ items: [], page: 1, limit: 20, total: 0, pages: 0 });
   const [page, setPage] = useState(1); const [search, setSearch] = useState(''); const [completion, setCompletion] = useState('all');
   const [loading, setLoading] = useState(true); const [error, setError] = useState('');
@@ -23,7 +23,7 @@ export default function EmployeeDocumentsList() {
   }, [page, search, completion]);
   useEffect(() => { void load(); }, [load]);
   return <div className="space-y-5">
-    <header><h2 className="text-xl font-bold">Employee Documents</h2><p className="mt-1 text-sm text-muted-foreground">Review document completion for employees in your organization.</p></header>
+    <header><h2 className="text-xl font-bold">{completionView ? 'Document Completion' : 'Employee Documents'}</h2><p className="mt-1 text-sm text-muted-foreground">{completionView ? 'Track required document completion, missing items, and reviews across your organization.' : 'Review document completion for employees in your organization.'}</p></header>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">{error} <button className="ml-2 underline" onClick={() => void load()}>Retry</button></p>}
     <div className="flex flex-col gap-3 sm:flex-row"><input aria-label="Search employees" value={search} onChange={(e) => { setPage(1); setSearch(e.target.value); }} placeholder="Search name, employee ID, email or department" className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm" /><select aria-label="Filter by completion" value={completion} onChange={(e) => { setPage(1); setCompletion(e.target.value); }} className="h-11 rounded-xl border border-border bg-background px-3 text-sm"><option value="all">All profiles</option><option value="incomplete">Incomplete</option><option value="complete">Complete</option></select></div>
     <div className="overflow-hidden rounded-2xl border border-border bg-card">
