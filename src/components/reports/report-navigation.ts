@@ -6,10 +6,12 @@ export function resolveReportSection(options: {
   role: ReportRole;
   activeSection: string;
 }): string {
+  // Employees always see their personal report view, including when they open
+  // a shared report-category URL directly.
+  if (options.role === 'employee') return 'personal';
   if (options.requested) return options.requested;
   if (options.initialSection !== 'overview') return options.initialSection;
   if (options.activeSection !== 'overview') return options.activeSection;
   if (options.role === 'platform_admin') return 'platform';
-  if (options.role === 'employee') return 'personal';
   return 'overview';
 }

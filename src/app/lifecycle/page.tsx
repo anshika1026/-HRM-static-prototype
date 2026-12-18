@@ -169,7 +169,7 @@ export default function EmployeeLifecyclePage() {
   const completionRate = cases.length ? Math.round((completedCases / cases.length) * 100) : 0;
   const tabs: Array<{ id: LifecycleTab; label: string }> = [
     ...(canViewWorkflowData ? [{ id: "onboarding" as const, label: "Onboarding" }, { id: "offboarding" as const, label: "Offboarding" }] : []),
-    ...(isEmployee ? [{ id: "offboarding" as const, label: "Offboarding" }] : []),
+    ...(isEmployee ? [{ id: "onboarding" as const, label: "Onboarding" }, { id: "offboarding" as const, label: "Offboarding" }] : []),
     ...(user?.permissions.includes("lifecycle.templates.manage") ? [{ id: "templates" as const, label: "Templates" }] : []),
   ];
   const displayedCases = cases.filter((item) =>

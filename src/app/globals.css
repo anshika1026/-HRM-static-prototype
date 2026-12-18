@@ -84,61 +84,96 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Shared neutral-surface compatibility: keep older page-level utilities aligned
-   with the centralized light/dark theme instead of rendering fixed light colors. */
-main .bg-white,
-[role="dialog"] .bg-white {
+/* Semantic aliases keep legacy utility based pages in step with the active theme. */
+:root {
+  --heading: var(--foreground);
+  --secondary: var(--foreground);
+  --input: var(--card);
+  --placeholder: var(--muted-foreground);
+  --link: var(--info);
+}
+
+.dark {
+  --heading: #F8FAFC;
+  --secondary: #CBD5E1;
+}
+
+/* Legacy pages use fixed light utility colors in many route groups. Keep the
+   neutral surfaces and text theme-aware app-wide, including standalone pages,
+   nested layouts, menus, and dialogs. Intentional brand/status colors remain. */
+/* Older billing and dashboard cards also use Tailwind arbitrary hex utilities.
+   Normalize their neutral backgrounds and common navy/blue-gray copy. */
+:is([class~="bg-[#f7f6fb]"], [class~="bg-[#f7f8f9]"], [class~="bg-[#f7f8fa]"],
+    [class~="bg-[#f8f9fa]"], [class~="bg-[#f9fafb]"], [class~="bg-[#faf9fd]"],
+    [class~="bg-[#fafbfc]"], [class~="bg-[#f4f5f7]"], [class~="bg-[#f1f2f4]"],
+    [class~="bg-[#f1f3f5]"], [class~="bg-[#e9eaec]"], [class~="bg-[#eceeef]"],
+    [class~="bg-[#edf2f4]"], [class~="bg-[#e8eaed]"]) {
+  background-color: var(--muted) !important;
+}
+
+:is([class~="text-[#061D3B]"], [class~="text-[#111827]"], [class~="text-[#12294a]"],
+    [class~="text-[#13294b]"], [class~="text-[#171536]"], [class~="text-[#142b4b]"], [class~="text-[#142b4e]"],
+    [class~="text-[#152b49]"], [class~="text-[#172c49]"], [class~="text-[#173052]"],
+    [class~="text-[#18324f]"], [class~="text-[#20243a]"], [class~="text-[#242840]"],
+    [class~="text-[#252943]"], [class~="text-[#293e5b]"]) {
+  color: var(--heading) !important;
+}
+
+:is([class~="text-[#435267]"], [class~="text-[#465468]"], [class~="text-[#506076]"],
+    [class~="text-[#52657b]"], [class~="text-[#536b85]"], [class~="text-[#566a82]"],
+    [class~="text-[#5e6f83]"], [class~="text-[#607086]"], [class~="text-[#60748d]"],
+    [class~="text-[#62748a]"], [class~="text-[#65758a]"], [class~="text-[#66778c]"],
+    [class~="text-[#66788e]"], [class~="text-[#67788d]"], [class~="text-[#68788b]"],
+    [class~="text-[#687990]"], [class~="text-[#6f7f94]"], [class~="text-[#6f8095]"],
+    [class~="text-[#718096]"], [class~="text-[#738096]"], [class~="text-[#748398]"],
+    [class~="text-[#75849a]"], [class~="text-[#78869a]"], [class~="text-[#8390a0]"]) {
+  color: var(--secondary) !important;
+}
+
+:is(.bg-white) {
   background-color: var(--card) !important;
 }
 
-main .text-slate-900,
-main .text-slate-800,
-main .text-slate-700,
-[role="dialog"] .text-slate-900,
-[role="dialog"] .text-slate-800,
-[role="dialog"] .text-slate-700 {
-  color: var(--foreground) !important;
-}
-
-main .text-slate-600,
-main .text-slate-500,
-main .text-slate-400,
-[role="dialog"] .text-slate-600,
-[role="dialog"] .text-slate-500,
-[role="dialog"] .text-slate-400 {
-  color: var(--muted-foreground) !important;
-}
-
-main .border-slate-100,
-main .border-slate-200,
-main .border-slate-300,
-main .divide-slate-100,
-main .divide-slate-200,
-[role="dialog"] .border-slate-100,
-[role="dialog"] .border-slate-200,
-[role="dialog"] .border-slate-300 {
-  border-color: var(--border) !important;
-}
-
-main .divide-slate-100,
-main .divide-slate-200,
-[role="dialog"] .divide-slate-100,
-[role="dialog"] .divide-slate-200 {
-  --tw-divide-opacity: 1;
-  border-color: var(--border) !important;
-}
-
-main .bg-slate-50,
-main .bg-slate-100,
-[role="dialog"] .bg-slate-50,
-[role="dialog"] .bg-slate-100 {
+:is(.bg-gray-50, .bg-slate-50, .bg-neutral-50, .bg-zinc-50, .bg-stone-50,
+    .bg-gray-100, .bg-slate-100, .bg-neutral-100, .bg-zinc-100, .bg-stone-100,
+    .bg-gray-200, .bg-slate-200, .bg-neutral-200, .bg-zinc-200, .bg-stone-200) {
   background-color: var(--muted) !important;
+}
+
+:is(.text-gray-900, .text-gray-800, .text-gray-700, .text-slate-900, .text-slate-800,
+    .text-slate-700, .text-neutral-900, .text-neutral-800, .text-neutral-700,
+    .text-zinc-900, .text-zinc-800, .text-zinc-700, .text-stone-900, .text-stone-800,
+    .text-stone-700) {
+  color: var(--heading) !important;
+}
+
+:is(.text-gray-600, .text-gray-500, .text-gray-400, .text-slate-600, .text-slate-500,
+    .text-slate-400, .text-neutral-600, .text-neutral-500, .text-neutral-400,
+    .text-zinc-600, .text-zinc-500, .text-zinc-400, .text-stone-600, .text-stone-500,
+    .text-stone-400) {
+  color: var(--secondary) !important;
+}
+
+:is(.border-gray-100, .border-gray-200, .border-gray-300, .border-slate-100,
+    .border-slate-200, .border-slate-300, .border-neutral-100, .border-neutral-200,
+    .border-neutral-300, .border-zinc-100, .border-zinc-200, .border-zinc-300,
+    .border-stone-100, .border-stone-200, .border-stone-300,
+    .divide-gray-100, .divide-gray-200, .divide-slate-100, .divide-slate-200,
+    .divide-neutral-100, .divide-neutral-200, .divide-zinc-100, .divide-zinc-200,
+    .divide-stone-100, .divide-stone-200) {
+  border-color: var(--border) !important;
+  --tw-divide-opacity: 1;
 }
 
 input, textarea, select {
   border-color: var(--border);
-  background-color: var(--card);
+  background-color: var(--input);
   color: var(--foreground);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder);
 }
 
 .sidebar-scroll {
@@ -150,11 +185,6 @@ input, textarea, select {
   display: none;
   width: 0;
   height: 0;
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: var(--muted-foreground);
 }
 
 table thead {
