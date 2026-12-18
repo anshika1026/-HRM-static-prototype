@@ -192,6 +192,7 @@ export function Sidebar({
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch={false}
                     title={collapsed ? item.label : undefined}
                     aria-label={collapsed ? item.label : undefined}
                     className={`group relative flex items-center rounded-lg py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand-400 ${collapsed ? 'gap-3 px-3 md:justify-center md:px-0' : 'gap-3 px-3'} ${

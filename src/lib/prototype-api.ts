@@ -40,6 +40,29 @@ function organizationUser(role = 'org_admin') {
   const employee = role === 'hr_manager' ? employees[13]! : role === 'employee' ? employees[0]! : employees[1]!;
   return { user: { id: employee.user.id, email: employee.user.email, firstName: employee.firstName, lastName: employee.lastName, avatarUrl: employee.user.avatarUrl, locale: 'en' }, organization: prototypeOrganization, role, permissions: ['*', 'attendance.checkin', 'leave.manage.types', 'projects.manage'], planModules: ['employees', 'documents', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'onboarding-offboarding', 'employee-engagement', 'policy-compliance'], subscriptionPlanKey: 'enterprise', subscriptionStatus: 'ACTIVE', subscriptionAccessRestricted: false };
 }
+function demoLeaveBalances(profiles: typeof employees) {
+  const definitions = [
+    { id: 'lt-1', code: 'EL', name: 'Earned Leave', paid: true, entitlementDays: 18, usedDays: 6 },
+    { id: 'lt-2', code: 'CL', name: 'Casual Leave', paid: true, entitlementDays: 12, usedDays: 4 },
+    { id: 'lt-3', code: 'SL', name: 'Sick Leave', paid: true, entitlementDays: 10, usedDays: 0 },
+  ];
+  return profiles.flatMap((employee) => definitions.map((leaveType) => ({
+    id: `balance-${employee.id}-${leaveType.id}`,
+    organizationId: prototypeOrganization.id,
+    employeeProfileId: employee.id,
+    leaveTypeId: leaveType.id,
+    periodStart: '2026-01-01',
+    periodEnd: '2026-12-31',
+    entitlementDays: leaveType.entitlementDays,
+    accruedDays: leaveType.entitlementDays,
+    usedDays: leaveType.usedDays,
+    pendingDays: 0,
+    adjustmentDays: 0,
+    availableDays: leaveType.entitlementDays - leaveType.usedDays,
+    leaveType: { id: leaveType.id, name: leaveType.name, code: leaveType.code, paid: leaveType.paid },
+    employeeProfile: { id: employee.id, employeeId: employee.employeeId, user: employee.user },
+  })));
+}
 function responseFor(pathname: string, init: RequestInit) {
   const method = (init.method ?? 'GET').toUpperCase();
   const path = pathname.replace(/^\/api\//, '/');
@@ -164,12 +187,38 @@ function responseFor(pathname: string, init: RequestInit) {
   if (path === '/training/me' || path === '/training/me/') return json([
     { enrollmentId: 'enrollment-1', status: 'IN_PROGRESS', assignedAt: '2026-11-20', completedAt: null, title: 'Workplace Security Essentials', provider: 'Suryatech Learning', startsAt: '2026-11-20', endsAt: '2026-12-30' },
   ]);
-  if (path === '/documents/me' || path === '/documents/me/') return json({ completion: { hasRequirements: true, overallPercent: 75 }, documents: [
-    { name: 'Employment Contract', status: 'APPROVED', isRequired: true },
-    { name: 'PAN Card', status: 'APPROVED', isRequired: true },
-    { name: 'Address Proof', status: 'PENDING_REVIEW', isRequired: true },
-    { name: 'Bank Details', status: 'APPROVED', isRequired: true },
-  ] });
+  if (path === '/documents/me' || path === '/documents/me/') {
+    const employee = demoEmployeeRecord() ?? employees[0]!;
+    const documentRows = [
+      { documentTypeId: 'document-contract', name: 'Employment Contract', category: 'EMPLOYMENT', isRequired: true, status: 'APPROVED', canUpload: false },
+      { documentTypeId: 'document-pan', name: 'PAN Card', category: 'IDENTITY', isRequired: true, status: 'APPROVED', canUpload: false },
+      { documentTypeId: 'document-address', name: 'Address Proof', category: 'ADDRESS', isRequired: true, status: 'UNDER_REVIEW', canUpload: false },
+      { documentTypeId: 'document-bank', name: 'Bank Details', category: 'PAYROLL', isRequired: true, status: 'NOT_UPLOADED', canUpload: true },
+    ].map((item) => ({
+      id: null,
+      versionId: null,
+      ...item,
+      isSensitive: item.category === 'IDENTITY' || item.category === 'PAYROLL',
+      employeeCanUpload: item.canUpload,
+      requiresExpiry: false,
+      currentVersion: null,
+      filename: null,
+      mimeType: null,
+      fileSize: null,
+      uploadedAt: null,
+      expiryDate: null,
+      reviewerRemarks: null,
+      uploader: null,
+    }));
+    return json({
+      employee: { id: employee.id, employeeId: employee.employeeId, firstName: employee.firstName, lastName: employee.lastName, email: employee.email, department: employee.department.name, designation: employee.designation.name },
+      planKey: 'enterprise',
+      completion: { hasRequirements: true, overallPercent: 75, documentCompletionPercent: 75, totalRequired: 4, completedRequired: 3, missingMandatoryCount: 1, pendingVerificationCount: 1, rejectedCount: 0, submittedCount: 1, approvedCount: 2, requiredCount: 4 },
+      uploadMaxFileSizeBytes: 5 * 1024 * 1024,
+      usage: { documentCount: 2, employeeStorageBytes: 0, organizationStorageBytes: 0, maxDocumentsPerEmployee: 20, maxStorageMb: 50000 },
+      documents: documentRows,
+    });
+  }
   if (path === '/api/v1/products' || path === '/api/v1/products/') return json([{ id: 'product-hrm', slug: 'people-pilot-hrm', name: 'People Pilot HRM', description: 'A connected people operations workspace for growing teams.', plans: [{ id: 'plan-enterprise', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', entitlements: { maxEmployees: 500, maxStorageMb: 50000, modules: ['Attendance', 'Leave', 'Payroll', 'Recruitment', 'Projects'] }, prices: [{ id: 'price-monthly', billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR' }, { id: 'price-yearly', billingInterval: 'YEARLY', amountMinor: 2499000, currency: 'INR' }] }] }]);
   if (path.includes('/api/v1/checkout/orders') && method === 'POST' && !path.includes('payment-session')) return json({ orderId: 'order-demo-2026', accessToken: 'demo-access-token' }, 201);
   if (path.includes('/payment-session')) return json({ provider: 'demo', checkoutUrl: '/checkout/result?demo=success' });
@@ -262,7 +311,23 @@ function responseFor(pathname: string, init: RequestInit) {
     if (path === '/payroll/salary-structures') return json([structure]);
     if (path === '/payroll/salary-components') return json(components);
     if (path.startsWith('/payroll/salary-assignments')) return json(assignments);
-    if (path === '/payroll/my/records') return json((lists['payroll-records'] ?? []).filter((record) => !demoEmployeeRecord() || (record.employeeProfile as { id?: string })?.id === demoEmployeeRecord()!.id));
+    if (path === '/payroll/my/records') {
+      const employee = demoEmployeeRecord();
+      const records = (lists['payroll-records'] ?? []).filter((record) => !employee || (record.employeeProfile as { id?: string } | undefined)?.id === employee.id);
+      return json(records.map((record) => {
+        const grossEarnings = Number(record.grossPay ?? employee?.salary ?? 0);
+        const netPay = Number(record.netPay ?? grossEarnings);
+        return {
+          ...clone(record),
+          currency: 'INR',
+          grossEarnings: String(grossEarnings),
+          totalDeductions: String(Math.max(0, grossEarnings - netPay)),
+          netPay: String(netPay),
+          unpaidDays: '0',
+          payrollPeriod: { startDate: '2026-12-01', endDate: '2026-12-31', status: 'FINALIZED' },
+        };
+      }));
+    }
     if (path === '/payroll/dashboard') return json({ activeSalaryAssignments: assignments.length, totalActiveEmployees: employees.length, periods: { DRAFT: 1 }, latestPeriod: period });
   }
   const resourceKey = resourceFor(path);
@@ -308,7 +373,45 @@ function responseFor(pathname: string, init: RequestInit) {
   if (path.includes('/reports/attendance')) { const self = demoEmployeeRecord(); const records = self ? attendance.filter((record) => record.employeeProfile.id === self.id) : attendance; return json({ totalRecords: records.length, present: records.filter((record) => record.status === 'PRESENT').length, late: records.filter((record) => record.status === 'LATE').length, absent: self ? 0 : 2, earlyDeparture: 0, attendancePercent: records.length ? 100 : 0, byStatus: [{ status: 'PRESENT', count: records.filter((record) => record.status === 'PRESENT').length }, { status: 'LATE', count: records.filter((record) => record.status === 'LATE').length }], trend: Array.from({ length: 12 }, (_, i) => ({ date: `2026-${String(i + 1).padStart(2, '0')}-15`, count: self ? (i % 3 === 0 ? 1 : 0) : 7 + i % 4 })), history: records }); }
   if (path.includes('/attendance')) { const self = demoEmployeeRecord(); const records = (self ? attendance.filter((record) => record.employeeProfile.id === self.id) : attendance).map((record) => ({ ...record, employeeProfile: record.employeeProfile })); return json({ data: records, meta: { page: 1, pageSize: 20, total: records.length, totalPages: 1 }, page: 1, pageSize: 20, total: records.length, totalPages: 1, employees: (self ? [self] : employees).map((e) => ({ ...e, attendance: records.find((r) => r.employeeProfile.id === e.id) ?? null })) }); }
   if (path.includes('/dashboard')) return json({ totalEmployees: employees.length, activeEmployees: employees.length, presentToday: 7, onLeaveToday: 2, pendingApprovals: 2, payroll: 1728000, departments, attendance, recentActivity: notifications });
-  if (path.includes('/leave') || path.includes('/leave-management')) { const self = demoEmployeeRecord(); const requests = self ? leaveRequests.filter((request) => request.employeeProfile.id === self.id) : leaveRequests; return json(path.includes('balance') ? (self ? [self] : employees).map((e) => ({ employeeProfile: e, earnedLeave: 18, casualLeave: 12, sickLeave: 10, used: 6, available: 24 })) : path.includes('type') ? lists['leave-types'] : { data: clone(requests), items: clone(requests), requests: clone(requests), meta: { page: 1, pageSize: 20, total: requests.length, totalPages: 1 } }); }
+  if (path.includes('/leave') || path.includes('/leave-management')) {
+    const self = demoEmployeeRecord();
+    const requests = self ? leaveRequests.filter((request) => request.employeeProfile.id === self.id) : leaveRequests;
+    if (path.includes('/leave/approvals/pending')) {
+      return json(requests.filter((request) => request.status === 'PENDING').map((request) => ({
+        id: `approval-${request.id}`,
+        approverId: 'user-2',
+        level: 1,
+        status: 'PENDING',
+        leaveApplication: { ...clone(request), daysRequested: request.days, approvals: [] },
+      })));
+    }
+    if (path.includes('balance')) {
+      const profiles = self ? [self] : employees;
+      const rows = demoLeaveBalances(profiles);
+      const employeeId = new URL(`https://prototype.invalid${path}`).searchParams.get('employeeId');
+      const leaveTypeId = new URL(`https://prototype.invalid${path}`).searchParams.get('leaveTypeId');
+      const filtered = rows.filter((row) => (!employeeId || row.employeeProfileId === employeeId) && (!leaveTypeId || row.leaveTypeId === leaveTypeId));
+      return json({ data: clone(filtered), items: clone(filtered), meta: { page: 1, pageSize: filtered.length, total: filtered.length, totalPages: 1 } });
+    }
+    if (path.includes('type')) {
+      const leaveTypes = (lists['leave-types'] ?? []).map((item, index) => ({
+        id: item.id ?? `lt-${index + 1}`,
+        code: ['EL', 'CL', 'SL'][index] ?? `LT${index + 1}`,
+        name: String(item.name ?? `Leave type ${index + 1}`),
+        description: null,
+        paid: true,
+        annualEntitlementDays: Number(item.annualEntitlement ?? [18, 12, 10][index] ?? 10),
+        carryForwardDays: 0,
+        maxConsecutiveDays: null,
+        advanceNoticeDays: 0,
+        requiresDocument: false,
+        isActive: true,
+      }));
+      return json({ data: clone(leaveTypes), items: clone(leaveTypes), meta: { page: 1, pageSize: leaveTypes.length, total: leaveTypes.length, totalPages: 1 } });
+    }
+    const applications = requests.map((request) => ({ ...clone(request), daysRequested: request.days, approvals: [] }));
+    return json({ data: applications, items: applications, requests: applications, meta: { page: 1, pageSize: applications.length, total: applications.length, totalPages: 1 } });
+  }
   if (path.includes('/payroll')) { const self = demoEmployeeRecord(); const records = (lists['payroll-records'] ?? []).filter((record) => !self || (record as { employeeProfile?: { id?: string } }).employeeProfile?.id === self.id); const gross = records.reduce((sum, record) => sum + Number((record as { grossPay?: number }).grossPay ?? 0), 0); const net = records.reduce((sum, record) => sum + Number((record as { netPay?: number }).netPay ?? 0), 0); return json(path.includes('dashboard') ? { totalEmployees: self ? 1 : records.length, totalGross: gross, totalNet: net, period: 'December 2026', records, summary: { grossPay: gross, netPay: net, employeeCount: self ? 1 : records.length } } : { data: records, items: records, records, periods: [{ id: 'period-2026-12', name: 'December 2026', status: 'READY' }], meta: { page: 1, pageSize: 20, total: records.length, totalPages: 1 } }); }
   if (path.includes('/subscription') || path.includes('/products') || path.includes('/plans')) return json({ subscription: { plan: { name: 'Enterprise', key: 'enterprise' }, status: 'ACTIVE', accessRestricted: false, currentPeriodEnd: '2027-01-31' }, plans: lists.plans, items: lists.plans });
   if (path.startsWith('/assets') && method === 'GET') {

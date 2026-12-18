@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 
-const aliases: Record<string, string> = { onboarding: '/lifecycle', employee: '/employee/dashboard', home: '/dashboard', 'manifest.webmanifest': '/dashboard' };
+const aliases: Record<string, string> = { onboarding: '/lifecycle', employee: '/employee/dashboard', home: '/dashboard' };
 
 export default function SectionAliasClient() {
   const params = useParams<{ section: string }>();

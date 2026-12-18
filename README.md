@@ -11,7 +11,7 @@ pnpm dev
 
 Static production output is generated in `out/` by `pnpm build`.
 
-Demo sign-in accepts any valid email and any non-empty password. Use the role buttons on the sign-in screen to preview Platform Admin, HR Manager, or Employee views.
+Demo sign-in accepts any valid email and any non-empty password. Use the role buttons on the sign-in screen to preview Organization Admin, HR Manager, or Employee views.
 
 ## Structure
 
