@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { apiFetch } from '@/lib/http';
 import { COMMON_CURRENCIES } from '@/lib/currency';
-import { useTheme, type AppearanceColor, appearanceColors } from '@/app/theme-provider';
+import { useTheme, type AppearanceColor, appearanceColors } from '@/components/providers/ThemeProvider';
 
 type LanguageSettings = { defaultLanguage: 'en' | 'hi'; availableLanguages: Array<'en' | 'hi'>; languageSwitcher: boolean; timezone: string; dateFormat: string; timeFormat: '12h' | '24h'; financialYearStart: string; startingMonth: string; currencySymbol: string; currencyPosition: 'before' | 'after'; decimalSeparator: '.' | ','; thousandSeparator: ',' | '.' | ' ' };
 type ModulePreferences = Record<'employees' | 'clients' | 'projects' | 'contacts' | 'companies' | 'deals' | 'leads' | 'pipeline' | 'activities' | 'sales' | 'accounting' | 'reports', boolean>;

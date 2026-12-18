@@ -8,7 +8,7 @@ import { DashboardBrandLogo } from '@/components/branding/DashboardBrandLogo';
 import { BrandMark } from '@/components/branding/BrandLogo';
 import { Avatar } from '@/components/ui/Avatar';
 import { useLocale } from '@/components/providers/LocaleProvider';
-import { useTheme } from '@/app/theme-provider';
+import { useTheme } from '@/components/providers/ThemeProvider';
 import { apiFetch } from '@/lib/http';
 import { ClipboardCheck, Clock3, GraduationCap, LifeBuoy, Laptop, Megaphone, Briefcase, } from 'lucide-react';
 import {

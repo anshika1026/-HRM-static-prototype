@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -6,11 +6,11 @@ import { apiFetch } from '@/lib/http';
 import { AuthUser, fetchMe } from '@/lib/auth';
 import { ProfilePhotoUpload } from '@/components/ProfilePhotoUpload';
 import { COMMON_CURRENCIES } from '@/lib/currency';
-import { WebsiteSettingsPanel } from './WebsiteSettingsPanel';
-import { AppearanceSettingsPanel, AuthenticationSettingsPanel, LocalizationSettingsPanel, PreferencesSettingsPanel } from './WebsiteSettingsExtras';
+import { AppearanceSettingsPanel } from './WebsiteSettingsExtras';
 import { AISettingsPanel } from './AISettingsPanel';
 import { EmailTemplatesPanel } from './EmailTemplatesPanel';
 import { NotificationsSettingsPanel } from './NotificationsSettingsPanel';
+import { SettingsWorkbench } from './SettingsWorkbench';
 
 type SettingsValues = Record<string, string | boolean | null | undefined>;
 type SessionInfo = { id: string; ipAddress: string | null; userAgent: string | null; createdAt: string; expiresAt: string; isCurrent: boolean };
@@ -21,30 +21,33 @@ const labels: Record<string, string> = {
 type SettingsEntry = { name: string; anchor?: string; href?: string; scope?: 'personal' | 'organization'; permission?: string | string[]; module?: string };
 const settingsGroups: { name: string; accent: string; entries: SettingsEntry[] }[] = [
   { name: 'General Settings', accent: 'bg-orange-50 text-orange-700 dark:bg-orange-950/30 dark:text-orange-300', entries: [
-    { name: 'Profile Settings', scope: 'personal' }, { name: 'Security Settings', scope: 'personal' },
-    { name: 'Notifications', scope: 'organization', permission: 'settings.hr.manage' }, { name: 'Connected Apps', scope: 'organization', permission: ['employees.view', 'attendance.view', 'leave.view', 'reports.view'] },
+    { name: 'Profile Settings', anchor: 'profile-settings', scope: 'personal' }, { name: 'Security Settings', anchor: 'security-settings', scope: 'personal' },
+    { name: 'Notifications', anchor: 'notifications', scope: 'personal' }, { name: 'Connected Apps', anchor: 'connected-apps', scope: 'personal' },
   ] },
   { name: 'Website Settings', accent: 'bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300', entries: [
-    { name: 'Business Settings', scope: 'organization', permission: 'settings.organization.view' }, { name: 'SEO Settings', scope: 'organization', permission: 'settings.hr.manage' },
-    { name: 'Localization', scope: 'organization', permission: 'settings.hr.manage' }, { name: 'Prefixes', scope: 'organization', permission: 'settings.hr.manage' },
-    { name: 'Preferences', scope: 'organization', permission: 'settings.hr.manage' }, { name: 'Appearance', scope: 'personal' },
-    { name: 'Language', scope: 'organization', permission: 'settings.hr.manage' }, { name: 'Authentication Settings', scope: 'organization', permission: 'settings.hr.manage' },
-    { name: 'AI Settings', scope: 'organization', permission: 'ai.chat', module: 'ai-reporting' },
+    { name: 'Business Settings', anchor: 'business-settings', scope: 'organization', permission: 'settings.organization.view' },
+    { name: 'SEO Settings', anchor: 'seo-settings', scope: 'organization', permission: 'settings.hr.manage' },
+    { name: 'Localization', anchor: 'localization', scope: 'organization', permission: 'settings.hr.manage' },
+    { name: 'Prefixes', anchor: 'prefixes', scope: 'organization', permission: 'settings.hr.manage' },
+    { name: 'Preferences', anchor: 'preferences', scope: 'personal' }, { name: 'Appearance', anchor: 'appearance', scope: 'personal' },
+    { name: 'Language', anchor: 'language', scope: 'personal' },
   ] },
   { name: 'App Settings', accent: 'bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300', entries: [
-    { name: 'Salary Settings', scope: 'organization', permission: 'payroll.manage.salary' }, { name: 'Approval Settings', scope: 'organization', permission: 'settings.hr.manage' },
-    { name: 'Invoice Settings', scope: 'organization', permission: 'settings.hr.manage' }, { name: 'Leave Type', scope: 'organization', permission: 'leave.manage.types' },
-    { name: 'Custom Fields', scope: 'organization', permission: 'employees.update' },
+    { name: 'App Settings', anchor: 'app-settings', scope: 'organization', permission: 'settings.organization.update' },
   ] },
   { name: 'System Settings', accent: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300', entries: [
-    { name: 'Email Settings', href: '/settings/email', scope: 'organization', permission: 'settings.hr.manage' }, { name: 'Email Templates', scope: 'organization', permission: 'settings.hr.manage' },
-    { name: 'SMS Settings', scope: 'organization', permission: 'settings.hr.manage' }, { name: 'SMS Templates', scope: 'organization', permission: 'settings.hr.manage' },
-    { name: 'OTP', scope: 'organization', permission: 'settings.hr.manage' }, { name: 'GDPR Cookies', scope: 'organization', permission: 'settings.hr.manage' },
-    { name: 'Maintenance Mode', scope: 'organization', permission: 'settings.hr.manage' },
+    { name: 'Authentication Settings', anchor: 'authentication-settings', scope: 'organization', permission: 'settings.organization.update' },
+    { name: 'Approval Settings', anchor: 'approval-settings', scope: 'organization', permission: 'settings.hr.manage' },
+    { name: 'Custom Fields', anchor: 'custom-fields', scope: 'organization', permission: 'employees.update' },
+    { name: 'Email Templates', anchor: 'email-templates', scope: 'organization', permission: 'settings.hr.manage' },
   ] },
   { name: 'Financial Settings', accent: 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300', entries: [
-    { name: 'Payment Gateways', scope: 'organization', permission: 'subscription.manage' }, { name: 'Tax Rates', scope: 'organization', permission: 'payroll.manage.salary' },
-    { name: 'Currencies', scope: 'organization', permission: 'payroll.manage.salary' },
+    { name: 'Salary Settings', anchor: 'salary-settings', scope: 'organization', permission: 'payroll.manage.salary' },
+    { name: 'Invoice Settings', anchor: 'invoice-settings', scope: 'organization', permission: 'payroll.manage.salary' },
+    { name: 'Leave Type', anchor: 'leave-types', scope: 'organization', permission: 'leave.manage.types' },
+    { name: 'Payment Gateways', anchor: 'payment-gateways', scope: 'organization', permission: 'settings.organization.update' },
+    { name: 'Tax Rates', anchor: 'tax-rates', scope: 'organization', permission: 'payroll.manage.salary' },
+    { name: 'Currencies', anchor: 'currencies', scope: 'organization', permission: 'payroll.manage.salary' },
   ] },
 ];
 
@@ -73,7 +76,9 @@ export default function SettingsPage() {
   const [sessionBusy, setSessionBusy] = useState(false);
   const [activeGroup, setActiveGroup] = useState('General Settings');
   const [activeSetting, setActiveSetting] = useState('Profile Settings');
-  const settingsArea: 'personal' | 'organization' = ['Profile Settings', 'Security Settings'].includes(activeSetting) ? 'personal' : 'organization';
+  const personalSettings = ['Profile Settings', 'Security Settings', 'Appearance', ...(user?.role === 'employee' ? ['Notifications', 'Connected Apps', 'Preferences', 'Language', 'Localization'] : [])];
+  const settingsArea: 'personal' | 'organization' = personalSettings.includes(activeSetting) ? 'personal' : 'organization';
+  const isEmployee = user?.role === 'employee';
   const hasUnsavedChanges = JSON.stringify(values) !== JSON.stringify(savedValues);
   const isOrgAdmin = user?.role === 'org_admin';
   const isHr = user?.role === 'hr_manager';
@@ -83,10 +88,10 @@ export default function SettingsPage() {
     return ['UTC', ...supported.filter((value) => value !== 'UTC')];
   }, []);
   const allowedOrgFields = useMemo(() => Object.keys(savedValues).filter((key) => key in labels), [savedValues]);
-  useEffect(() => { void fetchMe().then((me) => { const anchor = decodeURIComponent(window.location.hash.slice(1)); const entry = settingsGroups.flatMap((group) => group.entries).find((item) => item.anchor === anchor); setUser(me); if (entry) { setActiveSetting(entry.name); setScope(entry.scope ?? 'organization'); } }).catch(() => setError('Please sign in to manage your settings.')); }, []);
+  useEffect(() => { void fetchMe().then((me) => { const anchor = decodeURIComponent(window.location.hash.slice(1)); const entry = settingsGroups.flatMap((group) => group.entries).find((item) => item.anchor === anchor); setUser(me); if (entry && canSeeForRole(entry, me)) { setActiveGroup(settingsGroups.find((group) => group.entries.includes(entry))?.name ?? 'General Settings'); setActiveSetting(entry.name); setScope(scopeForRole(entry, me)); } }).catch(() => setError('Please sign in to manage your settings.')); }, []);
   useEffect(() => {
     if (!user) return;
-    if (activeSetting === 'Notifications' || activeSetting === 'Connected Apps' || activeSetting === 'Appearance') { setLoading(false); return; }
+    if (isWorkbenchSetting(activeSetting) || activeSetting === 'Appearance' || activeSetting === 'Notifications' || activeSetting === 'Email Templates') { setLoading(false); return; }
     let active = true; setLoading(true); setError(''); setMessage('');
     void apiFetch(scope === 'organization' ? '/settings/organization' : '/settings/personal')
       .then((response) => responseData<SettingsValues>(response))
@@ -130,8 +135,8 @@ export default function SettingsPage() {
       const payload: SettingsValues = {};
       for (const [key, value] of Object.entries(values)) {
         if (key === 'organizationId' || key === 'companyLogoRef') continue;
-        if (scope === 'personal' && !['firstName', 'lastName', 'phone', 'currentAddress', 'city', 'state', 'country', 'postalCode'].includes(key)) continue;
-        if (scope === 'organization' && isHr && ['companyName', 'companyEmail', 'companyPhone', 'companyWebsite', 'companyCity', 'companyState', 'companyCountry', 'companyPostalCode', 'companyAddress', 'locale'].includes(key)) continue;
+        if (scope === 'personal' && !['firstName', 'lastName', 'phone', 'currentAddress', 'city', 'state', 'country', 'postalCode', 'timezone', 'dateFormat'].includes(key)) continue;
+        if (scope === 'organization' && isHr && ['companyName', 'companyEmail', 'companyPhone', 'companyWebsite', 'companyCity', 'companyState', 'companyCountry', 'companyPostalCode', 'companyAddress', 'companyDescription', 'locale', 'timezone', 'currency', 'dateFormat', 'weekStartsOn'].includes(key)) continue;
         if (scope === 'organization' && isHr && !canManagePayrollSettings && ['timezone', 'currency'].includes(key)) continue;
         payload[key] = value;
       }
@@ -167,21 +172,15 @@ export default function SettingsPage() {
     finally { setSessionBusy(false); }
   };
 
-  const canSeeSetting = (entry: SettingsEntry) => {
-    if (entry.scope === 'personal') return true;
-    if (!user || user.role === 'employee') return false;
-    if (entry.module && !user.planModules?.includes(entry.module)) return false;
-    if (entry.permission === 'ai.chat' && !user.permissions.includes('ai.chat')) return false;
-    if (user.role === 'org_admin') return true;
-    const required = Array.isArray(entry.permission) ? entry.permission : entry.permission ? [entry.permission] : [];
-    return required.length > 0 && required.some((permission) => user.permissions.includes(permission));
-  };
+  const canSeeSetting = (entry: SettingsEntry) => Boolean(user && canSeeForRole(entry, user));
   const openSetting = (entry: SettingsEntry) => {
+    if (!user || !canSeeForRole(entry, user)) return;
     if (hasUnsavedChanges && !window.confirm('Discard your unsaved settings changes?')) return;
     const group = settingsGroups.find((item) => item.entries.some((candidate) => candidate.name === entry.name));
     if (group) setActiveGroup(group.name);
     setActiveSetting(entry.name);
-    if (entry.scope) setScope(entry.scope);
+    setScope(scopeForRole(entry, user));
+    if (entry.anchor) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${entry.anchor}`);
     if (entry.href) { window.location.assign(entry.href); return; }
     if (entry.anchor) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${entry.anchor}`);
@@ -189,14 +188,14 @@ export default function SettingsPage() {
     }
   };
 
-  if (!user) return <div className="rounded-xl border border-border bg-card p-8 text-sm text-muted-foreground">{error || 'Checking your account…'}</div>;
+  if (!user) return <div className="rounded-xl border border-border bg-card p-8 text-sm text-muted-foreground">{error || 'Checking your accountâ€¦'}</div>;
   if (user.role === 'platform_admin') return <section className="rounded-2xl border border-border bg-card p-8"><h1 className="text-2xl font-bold">Platform settings</h1><p className="mt-2 text-muted-foreground">Platform-wide configuration is managed in the platform administration area.</p><Link href="/platform/settings" className="mt-4 inline-flex rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Open platform settings</Link></section>;
 
-  const isWebsiteFeature = ['SEO Settings', 'Prefixes', 'Language', 'Localization', 'Preferences', 'Appearance', 'Authentication Settings', 'AI Settings'].includes(activeSetting);
+  const isWebsiteFeature = ['Appearance'].includes(activeSetting) || (!isEmployee && ['Localization', 'Preferences'].includes(activeSetting));
   const isIntegratedFeature = isWebsiteFeature || activeSetting === 'Email Templates';
 
   const title = activeSetting;
-  const sectionDescription = activeSetting === 'Profile Settings' ? 'Manage your profile information.' : activeSetting === 'Security Settings' ? 'Manage your password and signed-in devices.' : activeSetting === 'Notifications' ? 'Choose delivery preferences for supported notifications.' : activeSetting === 'Connected Apps' ? 'Review external services available to connect.' : 'Manage settings for your organization.';
+  const sectionDescription = activeSetting === 'Profile Settings' ? 'Manage your profile information.' : activeSetting === 'Security Settings' ? 'Manage your password and signed-in devices.' : activeSetting === 'Notifications' ? 'Choose delivery preferences for supported notifications.' : activeSetting === 'Connected Apps' ? 'Review external services available to connect.' : 'Manage settings for your account or organization.';
   return <div className="w-full min-w-0 space-y-5">
     <header className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600">Workspace</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Settings</h1><p className="mt-1 text-sm text-muted-foreground">Organization configuration and account preferences in one workspace.</p></div></div></header>
     <section aria-label="Settings categories" className="rounded-xl border border-border bg-card px-3 pt-2 shadow-sm sm:px-5">
@@ -205,14 +204,14 @@ export default function SettingsPage() {
     <div className={activeGroup === 'Website Settings' ? 'grid min-w-0 gap-4 lg:grid-cols-[230px_minmax(0,1fr)]' : 'min-w-0 space-y-4'}>
     {activeGroup === 'Website Settings' ? <aside aria-label={`${activeGroup} navigation`} className="h-fit rounded-xl border border-border bg-card p-3 shadow-sm"><div className="space-y-1">{settingsGroups.find((group) => group.name === activeGroup)?.entries.filter(canSeeSetting).map((entry) => <button key={entry.name} type="button" aria-current={activeSetting === entry.name ? 'page' : undefined} onClick={() => openSetting(entry)} className={`flex w-full items-center rounded-md px-3 py-2.5 text-left text-sm transition-colors ${activeSetting === entry.name ? 'bg-orange-50 font-semibold text-orange-800 dark:bg-orange-950/30 dark:text-orange-200' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>{entry.name}</button>)}</div></aside> : <nav aria-label={`${activeGroup} navigation`} className="flex min-w-0 flex-wrap gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">{settingsGroups.find((group) => group.name === activeGroup)?.entries.filter(canSeeSetting).map((entry) => <button key={entry.name} type="button" aria-current={activeSetting === entry.name ? 'page' : undefined} onClick={() => openSetting(entry)} className={`rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${activeSetting === entry.name ? 'bg-orange-100 font-semibold text-orange-900 dark:bg-orange-950/50 dark:text-orange-200' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>{entry.name}</button>)}</nav>}
     <main className="min-w-0 space-y-5">
-    {isIntegratedFeature ? activeSetting === 'AI Settings' ? <AISettingsPanel /> : activeSetting === 'Email Templates' ? <EmailTemplatesPanel /> : activeSetting === 'Appearance' ? <AppearanceSettingsPanel /> : activeSetting === 'Authentication Settings' ? <AuthenticationSettingsPanel /> : activeSetting === 'Localization' ? <LocalizationSettingsPanel canManage={user.role === 'org_admin' || user.permissions.includes('settings.hr.manage')} canManageCurrency={user.role === 'org_admin' || user.permissions.some((permission) => ['payroll.manage.salary', 'settings.payroll.manage'].includes(permission))} /> : activeSetting === 'Preferences' ? <PreferencesSettingsPanel canManage={user.role === 'org_admin' || user.permissions.includes('settings.hr.manage')} /> : <WebsiteSettingsPanel panel={activeSetting as 'SEO Settings' | 'Prefixes' | 'Language'} canManage={user.role === 'org_admin' || user.permissions.includes('settings.hr.manage')} /> : <>
+    {isWorkbenchSetting(activeSetting) ? <SettingsWorkbench section={activeSetting} userId={user.id} organizationId={user.organization?.id} scope={settingsArea} canEdit={canEditSetting(activeSetting, user)} /> : isIntegratedFeature ? activeSetting === 'Email Templates' ? <EmailTemplatesPanel /> : activeSetting === 'Appearance' ? <AppearanceSettingsPanel /> : <AISettingsPanel /> : <>
     {activeSetting === 'Connected Apps' && <section id="connected-apps" className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"><header className="border-b border-border pb-3"><h2 className="text-lg font-semibold">Connected Apps</h2><p className="mt-1 text-sm text-muted-foreground">Connection status reflects integrations configured for this organization.</p></header><div className="grid gap-3 sm:grid-cols-2">{([
       ['Slack', 'Team communication platform with channels for group discussions and direct messaging.'],
       ['Google Calendar', 'A web-based scheduling tool for creating, managing, and sharing events.'],
       ['Gmail', 'Google email service for sending and receiving messages.'],
       ['GitHub', 'A web-based platform for hosting and reviewing code.'],
-    ] as const).map(([name, description]) => <article key={name} className="flex min-h-28 items-start gap-3 rounded-xl border border-border bg-muted/50 p-4"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-sm font-bold text-orange-700 shadow-sm">{name === 'Google Calendar' ? '31' : name.slice(0, 1)}</span><div className="min-w-0 flex-1"><h3 className="font-semibold">{name}</h3><p className="mt-1 text-sm text-muted-foreground">{description}</p><p className="mt-3 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Unavailable · No integration configured</p></div></article>)}</div></section>}
-    {activeSetting === 'Notifications' && <NotificationsSettingsPanel />}
+    ] as const).map(([name, description]) => <article key={name} className="flex min-h-28 items-start gap-3 rounded-xl border border-border bg-muted/50 p-4"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-card text-sm font-bold text-orange-700 shadow-sm">{name === 'Google Calendar' ? '31' : name.slice(0, 1)}</span><div className="min-w-0 flex-1"><h3 className="font-semibold">{name}</h3><p className="mt-1 text-sm text-muted-foreground">{description}</p><p className="mt-3 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Unavailable Â· No integration configured</p></div></article>)}</div></section>}
+    {activeSetting === 'Notifications' && !isEmployee && <NotificationsSettingsPanel />}
     {!['Connected Apps', 'Notifications'].includes(activeSetting) && <>
     <div><h2 className="text-xl font-semibold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{sectionDescription}</p></div>
     {message && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">{message}</p>}
@@ -223,6 +222,10 @@ export default function SettingsPage() {
         <SettingField label="Last name"><input required maxLength={100} value={String(values.lastName ?? '')} onChange={(e) => setValues({ ...values, lastName: e.target.value })} /></SettingField>
         <SettingField label="Email address"><input type="email" disabled value={String(values.email ?? user.email)} /></SettingField>
         <SettingField label="Phone"><input type="tel" maxLength={40} value={String(values.phone ?? '')} onChange={(e) => setValues({ ...values, phone: e.target.value })} /></SettingField>
+        <SettingField label="Job title"><input disabled value={String(values.jobTitle ?? 'Not provided')} /></SettingField>
+        <SettingField label="Department"><input disabled value={String(values.department ?? 'Not provided')} /></SettingField>
+        <SettingField label="Time zone"><select value={String(values.timezone ?? 'Asia/Kolkata')} onChange={(e) => setValues({ ...values, timezone: e.target.value })}>{['Asia/Kolkata','UTC','America/New_York','Europe/London'].map((zone) => <option key={zone}>{zone}</option>)}</select></SettingField>
+        <SettingField label="Date format"><select value={String(values.dateFormat ?? 'DD/MM/YYYY')} onChange={(e) => setValues({ ...values, dateFormat: e.target.value })}>{['DD/MM/YYYY','MM/DD/YYYY','YYYY-MM-DD'].map((format) => <option key={format}>{format}</option>)}</select></SettingField>
         <div className="sm:col-span-2"><h3 className="border-t border-border pt-4 font-semibold">Address Information</h3></div>
         {!values.employeeProfileAddressAvailable && <p className="text-xs text-muted-foreground sm:col-span-2">Address details are editable when your account is linked to an active employee profile in this organization.</p>}
         <SettingField label="Address"><input disabled={!values.employeeProfileAddressAvailable} maxLength={1000} value={String(values.currentAddress ?? '')} onChange={(e) => setValues({ ...values, currentAddress: e.target.value })} /></SettingField>
@@ -232,18 +235,51 @@ export default function SettingsPage() {
         <SettingField label="Postal Code"><input disabled={!values.employeeProfileAddressAvailable} maxLength={24} value={String(values.postalCode ?? '')} onChange={(e) => setValues({ ...values, postalCode: e.target.value })} /></SettingField>
         <div className="sm:col-span-2"><p className="mb-1 text-sm font-medium">Profile photo</p><ProfilePhotoUpload userId={user.id} value={typeof values.profilePhoto === 'string' ? values.profilePhoto : null} uploadPath="/settings/personal/photo" removePath="/settings/personal/photo" onChange={(profilePhoto) => { setValues((current) => ({ ...current, profilePhoto })); setSavedValues((current) => ({ ...current, profilePhoto })); }} /></div>
       </div> : <div className="space-y-5">
-        <div id="company-profile-settings" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><SettingField label="Organization name"><input required disabled={!isOrgAdmin} maxLength={160} value={String(values.companyName ?? '')} onChange={(e) => setValues({ ...values, companyName: e.target.value })} /></SettingField><SettingField label="Company contact email"><input type="email" disabled={!isOrgAdmin} maxLength={254} value={String(values.companyEmail ?? '')} onChange={(e) => setValues({ ...values, companyEmail: e.target.value })} /></SettingField><SettingField label="Company phone"><input type="tel" disabled={!isOrgAdmin} maxLength={40} value={String(values.companyPhone ?? '')} onChange={(e) => setValues({ ...values, companyPhone: e.target.value })} /></SettingField><SettingField label="Website"><input type="url" disabled={!isOrgAdmin} maxLength={300} value={String(values.companyWebsite ?? '')} onChange={(e) => setValues({ ...values, companyWebsite: e.target.value })} /></SettingField><SettingField label="City"><input disabled={!isOrgAdmin} maxLength={100} value={String(values.companyCity ?? '')} onChange={(e) => setValues({ ...values, companyCity: e.target.value })} /></SettingField><SettingField label="State / province"><input disabled={!isOrgAdmin} maxLength={100} value={String(values.companyState ?? '')} onChange={(e) => setValues({ ...values, companyState: e.target.value })} /></SettingField><SettingField label="Country"><input disabled={!isOrgAdmin} maxLength={100} value={String(values.companyCountry ?? '')} onChange={(e) => setValues({ ...values, companyCountry: e.target.value })} /></SettingField><SettingField label="Postal / PIN code"><input disabled={!isOrgAdmin} maxLength={20} value={String(values.companyPostalCode ?? '')} onChange={(e) => setValues({ ...values, companyPostalCode: e.target.value })} /></SettingField><SettingField label="Time zone"><input list="organization-time-zones" disabled={!canManagePayrollSettings} maxLength={80} value={String(values.timezone ?? 'UTC')} onChange={(e) => setValues({ ...values, timezone: e.target.value })} /><datalist id="organization-time-zones">{timeZoneOptions.map((zone) => <option key={zone} value={zone} />)}</datalist></SettingField>{'currency' in values && <SettingField label="Payroll currency"><select disabled={!canManagePayrollSettings} value={String(values.currency ?? 'USD')} onChange={(e) => setValues({ ...values, currency: e.target.value })}>{COMMON_CURRENCIES.map(({ code, symbol, name }) => <option key={code} value={code}>{symbol ?? code} — {name}</option>)}</select></SettingField>}<label className="text-sm font-medium sm:col-span-2 lg:col-span-3">Company address<textarea disabled={!isOrgAdmin} maxLength={500} rows={2} value={String(values.companyAddress ?? '')} onChange={(e) => setValues({ ...values, companyAddress: e.target.value })} className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 disabled:opacity-60" /></label><div className="sm:col-span-2 lg:col-span-3"><p className="mb-2 text-sm font-medium">Company logo</p><ProfilePhotoUpload value={typeof values.companyLogoRef === 'string' ? values.companyLogoRef : null} previewPath="/settings/organization/logo" resourceLabel="Company logo" uploadPath="/settings/organization/logo" removePath="/settings/organization/logo" disabled={!isOrgAdmin} onChange={(companyLogoRef) => { setValues((current) => ({ ...current, companyLogoRef })); setSavedValues((current) => ({ ...current, companyLogoRef })); }} /></div></div>
+        <div id="company-profile-settings" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><SettingField label="Organization name"><input required disabled={!isOrgAdmin} maxLength={160} value={String(values.companyName ?? '')} onChange={(e) => setValues({ ...values, companyName: e.target.value })} /></SettingField><SettingField label="Company contact email"><input type="email" disabled={!isOrgAdmin} maxLength={254} value={String(values.companyEmail ?? '')} onChange={(e) => setValues({ ...values, companyEmail: e.target.value })} /></SettingField><SettingField label="Company phone"><input type="tel" disabled={!isOrgAdmin} maxLength={40} value={String(values.companyPhone ?? '')} onChange={(e) => setValues({ ...values, companyPhone: e.target.value })} /></SettingField><SettingField label="Website"><input type="url" disabled={!isOrgAdmin} maxLength={300} value={String(values.companyWebsite ?? '')} onChange={(e) => setValues({ ...values, companyWebsite: e.target.value })} /></SettingField><SettingField label="City"><input disabled={!isOrgAdmin} maxLength={100} value={String(values.companyCity ?? '')} onChange={(e) => setValues({ ...values, companyCity: e.target.value })} /></SettingField><SettingField label="State / province"><input disabled={!isOrgAdmin} maxLength={100} value={String(values.companyState ?? '')} onChange={(e) => setValues({ ...values, companyState: e.target.value })} /></SettingField><SettingField label="Country"><input disabled={!isOrgAdmin} maxLength={100} value={String(values.companyCountry ?? '')} onChange={(e) => setValues({ ...values, companyCountry: e.target.value })} /></SettingField><SettingField label="Postal / PIN code"><input disabled={!isOrgAdmin} maxLength={20} value={String(values.companyPostalCode ?? '')} onChange={(e) => setValues({ ...values, companyPostalCode: e.target.value })} /></SettingField><SettingField label="Time zone"><input list="organization-time-zones" disabled={!canManagePayrollSettings} maxLength={80} value={String(values.timezone ?? 'UTC')} onChange={(e) => setValues({ ...values, timezone: e.target.value })} /><datalist id="organization-time-zones">{timeZoneOptions.map((zone) => <option key={zone} value={zone} />)}</datalist></SettingField>{'currency' in values && <SettingField label="Payroll currency"><select disabled={!canManagePayrollSettings} value={String(values.currency ?? 'USD')} onChange={(e) => setValues({ ...values, currency: e.target.value })}>{COMMON_CURRENCIES.map(({ code, symbol, name }) => <option key={code} value={code}>{symbol ?? code} â€” {name}</option>)}</select></SettingField>}<label className="text-sm font-medium sm:col-span-2 lg:col-span-3">Company address<textarea disabled={!isOrgAdmin} maxLength={500} rows={2} value={String(values.companyAddress ?? '')} onChange={(e) => setValues({ ...values, companyAddress: e.target.value })} className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 disabled:opacity-60" /></label><label className="text-sm font-medium sm:col-span-2 lg:col-span-3">Company description<textarea disabled={!isOrgAdmin} maxLength={2000} rows={3} value={String(values.companyDescription ?? '')} onChange={(e) => setValues({ ...values, companyDescription: e.target.value })} className="mt-1.5 w-full rounded-lg border border-border bg-background p-3 disabled:opacity-60" /></label><div className="sm:col-span-2 lg:col-span-3"><p className="mb-2 text-sm font-medium">Company logo</p><ProfilePhotoUpload value={typeof values.companyLogoRef === 'string' ? values.companyLogoRef : null} previewPath="/settings/organization/logo" resourceLabel="Company logo" uploadPath="/settings/organization/logo" removePath="/settings/organization/logo" disabled={!isOrgAdmin} onChange={(companyLogoRef) => { setValues((current) => ({ ...current, companyLogoRef })); setSavedValues((current) => ({ ...current, companyLogoRef })); }} /></div></div>
         <div id="organization-controls"><h3 className="font-semibold">{isOrgAdmin ? 'Organization configuration' : 'Assigned HR configuration'}</h3><p className="mt-1 text-sm text-muted-foreground">Only settings returned by your authorized API scope are shown.</p><div className="mt-3 grid gap-3 sm:grid-cols-2">{allowedOrgFields.map((key) => <label key={key} className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3 text-sm"><span>{labels[key]}</span><input type="checkbox" checked={Boolean(values[key])} disabled={!isOrgAdmin && !hrFieldAllowed(key, user.permissions)} onChange={(e) => setValues({ ...values, [key]: e.target.checked })} className="h-4 w-4 accent-blue-600" /></label>)}</div></div>
       </div>}
-      <div className="flex justify-end gap-3 border-t border-border pt-4"><button type="button" onClick={() => setValues(savedValues)} className="rounded-xl border border-border px-4 py-2.5 text-sm">Cancel</button><button disabled={saving} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? 'Saving…' : 'Save changes'}</button></div>
+      <div className="flex justify-end gap-3 border-t border-border pt-4"><button type="button" onClick={() => setValues(savedValues)} className="rounded-xl border border-border px-4 py-2.5 text-sm">Reset changes</button><button disabled={saving} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? 'Savingâ€¦' : 'Save changes'}</button></div>
     </form> : null}
-    {settingsArea === 'personal' && activeSetting === 'Security Settings' && <section className="divide-y divide-border rounded-2xl border border-border bg-card px-5 shadow-sm sm:px-7"><SecurityStatusRow title="Two Factor Authentication" detail="Additional login verification" status="Unavailable · No two-factor authentication provider is configured."/><SecurityStatusRow title="Google Authentication" detail="Sign in with Google" status="Unavailable · Google authentication is not configured."/><SecurityStatusRow title="Phone Number Verification" detail={String(values.phone || 'No phone number is associated with this account.')} status="Unavailable · Phone verification is not configured."/><SecurityStatusRow title="Email Verification" detail={String(values.email ?? user.email)} status={values.emailVerified === true ? 'Verified' : 'Not verified'} good={values.emailVerified === true}/><div className="py-4"><form id="password-security" onSubmit={(e) => void changePassword(e)} className="space-y-4"><div><h2 className="font-semibold">Password</h2><p className="mt-1 text-sm text-muted-foreground">Use at least 12 characters with lower-case, upper-case, a number, and a symbol.</p><p className="mt-1 text-xs text-muted-foreground">Last changed: {lastPasswordChangedAt ? new Date(lastPasswordChangedAt).toLocaleString() : 'No password change event is recorded.'}</p></div><div className="grid gap-4 sm:grid-cols-3"><SettingField label="Current password"><input type="password" autoComplete="current-password" required value={password.currentPassword} onChange={(e) => setPassword({ ...password, currentPassword: e.target.value })} /></SettingField><SettingField label="New password"><input type="password" autoComplete="new-password" minLength={12} required value={password.newPassword} onChange={(e) => setPassword({ ...password, newPassword: e.target.value })} /></SettingField><SettingField label="Confirm new password"><input type="password" autoComplete="new-password" minLength={12} required value={password.confirmPassword} onChange={(e) => setPassword({ ...password, confirmPassword: e.target.value })} /></SettingField></div><div className="flex justify-end"><button disabled={saving} className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? 'Saving…' : 'Change password'}</button></div></form></div><div className="py-4"><h2 className="font-semibold">Device Management</h2><p className="mt-1 text-sm text-muted-foreground">Manage current signed-in devices and sessions.</p></div><div className="py-4"><h2 className="font-semibold">Account Activity</h2><p className="mt-1 text-sm text-muted-foreground">Security events recorded for this account.</p>{securityActivityError && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">{securityActivityError}</p>}{securityActivity.length ? <ul className="mt-2 divide-y divide-border">{securityActivity.map((event) => <li key={event.id} className="py-3"><p className="text-sm font-medium">{event.action.replace(/[._]/g, ' ')}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString()} · {event.ipAddress || 'IP not recorded'} · {event.userAgent || 'device not recorded'}</p></li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">No security activity records are available.</p>}</div><SecurityStatusRow title="Deactivate Account" detail="Account deactivation is not available from this settings page." status="Unavailable"/><SecurityStatusRow title="Delete Account" detail="Account deletion requires a platform-managed process." status="Unavailable"/></section>}
-    {settingsArea === 'personal' && activeSetting === 'Security Settings' && <div className="space-y-4"><section id="active-sessions" className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Device Management</h2><p className="mt-1 text-sm text-muted-foreground">Manage active sessions associated with this account.</p></div><button type="button" disabled={sessionBusy || !sessions.some((session) => !session.isCurrent)} onClick={() => void revokeOtherSessions()} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Sign out other devices</button></div>{sessionsError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{sessionsError}</p>}{sessionsLoading ? <div aria-busy="true" className="h-24 animate-pulse rounded-lg bg-muted" /> : sessions.length ? <ul className="divide-y divide-border">{sessions.map((session) => <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="break-all text-sm font-medium">{session.userAgent || 'Unknown browser or device'} {session.isCurrent && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">This device</span>}</p><p className="mt-1 text-xs text-muted-foreground">Signed in {new Date(session.createdAt).toLocaleString()} · IP {session.ipAddress || 'not recorded'} · expires {new Date(session.expiresAt).toLocaleDateString()}</p></div><button type="button" disabled={sessionBusy} onClick={() => void revokeSession(session)} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">{session.isCurrent ? 'Sign out' : 'Revoke'}</button></li>)}</ul> : <p className="py-2 text-sm text-muted-foreground">No active sessions were found.</p>}</section></div>}
+    {settingsArea === 'personal' && activeSetting === 'Security Settings' && <section className="divide-y divide-border rounded-2xl border border-border bg-card px-5 shadow-sm sm:px-7"><SecurityStatusRow title="Two Factor Authentication" detail="Additional login verification" status="Unavailable Â· No two-factor authentication provider is configured."/><SecurityStatusRow title="Google Authentication" detail="Sign in with Google" status="Unavailable Â· Google authentication is not configured."/><SecurityStatusRow title="Phone Number Verification" detail={String(values.phone || 'No phone number is associated with this account.')} status="Unavailable Â· Phone verification is not configured."/><SecurityStatusRow title="Email Verification" detail={String(values.email ?? user.email)} status={values.emailVerified === true ? 'Verified' : 'Not verified'} good={values.emailVerified === true}/><div className="py-4"><form id="password-security" onSubmit={(e) => void changePassword(e)} className="space-y-4"><div><h2 className="font-semibold">Password</h2><p className="mt-1 text-sm text-muted-foreground">Use at least 12 characters with lower-case, upper-case, a number, and a symbol.</p><p className="mt-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">Demo only: password changes are recorded in this browser. The prototype does not change or store your authentication password.</p><p className="mt-1 text-xs text-muted-foreground">Last changed: {lastPasswordChangedAt ? new Date(lastPasswordChangedAt).toLocaleString() : 'No password change event is recorded.'}</p></div><div className="grid gap-4 sm:grid-cols-3"><SettingField label="Current password"><input type="password" autoComplete="current-password" required value={password.currentPassword} onChange={(e) => setPassword({ ...password, currentPassword: e.target.value })} /></SettingField><SettingField label="New password"><input type="password" autoComplete="new-password" minLength={12} required value={password.newPassword} onChange={(e) => setPassword({ ...password, newPassword: e.target.value })} /></SettingField><SettingField label="Confirm new password"><input type="password" autoComplete="new-password" minLength={12} required value={password.confirmPassword} onChange={(e) => setPassword({ ...password, confirmPassword: e.target.value })} /></SettingField></div><div className="flex justify-end"><button disabled={saving} className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? 'Savingâ€¦' : 'Change password'}</button></div></form></div><div className="py-4"><h2 className="font-semibold">Account Activity</h2><p className="mt-1 text-sm text-muted-foreground">Security events recorded for this account.</p>{securityActivityError && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">{securityActivityError}</p>}{securityActivity.length ? <ul className="mt-2 divide-y divide-border">{securityActivity.map((event) => <li key={event.id} className="py-3"><p className="text-sm font-medium">{event.action.replace(/[._]/g, ' ')}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString()} Â· {event.ipAddress || 'IP not recorded'} Â· {event.userAgent || 'device not recorded'}</p></li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">No security activity records are available.</p>}</div><SecurityStatusRow title="Deactivate Account" detail="Account deactivation is not available from this settings page." status="Unavailable"/><SecurityStatusRow title="Delete Account" detail="Account deletion requires a platform-managed process." status="Unavailable"/></section>}
+    {settingsArea === 'personal' && activeSetting === 'Security Settings' && <div className="space-y-4"><section id="active-sessions" className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Device Management</h2><p className="mt-1 text-sm text-muted-foreground">Manage active sessions associated with this account.</p></div><button type="button" disabled={sessionBusy || !sessions.some((session) => !session.isCurrent)} onClick={() => void revokeOtherSessions()} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Sign out other devices</button></div>{sessionsError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{sessionsError}</p>}{sessionsLoading ? <div aria-busy="true" className="h-24 animate-pulse rounded-lg bg-muted" /> : sessions.length ? <ul className="divide-y divide-border">{sessions.map((session) => <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="break-all text-sm font-medium">{session.userAgent || 'Unknown browser or device'} {session.isCurrent && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">This device</span>}</p><p className="mt-1 text-xs text-muted-foreground">Signed in {new Date(session.createdAt).toLocaleString()} Â· IP {session.ipAddress || 'not recorded'} Â· expires {new Date(session.expiresAt).toLocaleDateString()}</p></div><button type="button" disabled={sessionBusy} onClick={() => void revokeSession(session)} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">{session.isCurrent ? 'Sign out' : 'Revoke'}</button></li>)}</ul> : <p className="py-2 text-sm text-muted-foreground">No active sessions were found.</p>}</section></div>}
     </>}
     </>}
     </main>
     </div>
   </div>;
+}
+
+
+function isWorkbenchSetting(name: string) {
+  return ['Notifications', 'Connected Apps', 'SEO Settings', 'Localization', 'Prefixes', 'Preferences', 'Language', 'App Settings', 'Authentication Settings', 'Approval Settings', 'Custom Fields', 'Salary Settings', 'Invoice Settings', 'Leave Type', 'Payment Gateways', 'Tax Rates', 'Currencies'].includes(name);
+}
+
+function canSeeForRole(entry: SettingsEntry, user: AuthUser) {
+  if (entry.scope === 'personal') return true;
+  if (entry.module && !user.planModules?.includes(entry.module)) return false;
+  if (user.role === 'org_admin') return true;
+  if (user.role === 'employee') return false;
+  const required = Array.isArray(entry.permission) ? entry.permission : entry.permission ? [entry.permission] : [];
+  return required.some((permission) => user.permissions.includes(permission));
+}
+
+function scopeForRole(entry: SettingsEntry, user: AuthUser): 'personal' | 'organization' {
+  if (['Notifications', 'Connected Apps', 'Preferences', 'Language'].includes(entry.name)) return user.role === 'employee' ? 'personal' : 'organization';
+  if (entry.name === 'Localization') return user.role === 'employee' ? 'personal' : 'organization';
+  if (entry.name === 'Appearance') return 'personal';
+  return entry.scope ?? 'organization';
+}
+
+function canEditSetting(name: string, user: AuthUser) {
+  if (user.role === 'org_admin') return true;
+  if (user.role === 'employee') return ['Notifications', 'Connected Apps', 'Preferences', 'Appearance', 'Language', 'Localization'].includes(name);
+  if (name === 'App Settings' || name === 'Authentication Settings' || name === 'Payment Gateways') return false;
+  if (['Business Settings', 'SEO Settings', 'Prefixes'].includes(name)) return false;
+  if (name === 'Salary Settings' || name === 'Invoice Settings' || name === 'Tax Rates' || name === 'Currencies') return user.permissions.includes('payroll.manage.salary');
+  if (name === 'Leave Type') return user.permissions.includes('leave.manage.types');
+  if (name === 'Custom Fields') return user.permissions.includes('employees.update');
+  if (['Approval Settings', 'Notifications'].includes(name)) return user.permissions.includes('settings.hr.manage');
+  return user.permissions.includes('settings.hr.manage');
 }
 
 function hrFieldAllowed(key: string, permissions: string[]) {

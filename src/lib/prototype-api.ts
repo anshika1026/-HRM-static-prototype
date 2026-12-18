@@ -730,16 +730,22 @@ function responseFor(pathname: string, init: RequestInit) {
     return json({ message: 'Unsupported account access action.' }, 404);
   }
   if (path.startsWith('/settings/personal')) {
-    const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { id?: string; email?: string; firstName?: string; lastName?: string; avatarUrl?: string | null } | null;
-    const securityKey = `hrm-prototype-security-state-${session?.id ?? 'signed-out'}`;
+    type DemoSettingsSession = { id?: string; email?: string; firstName?: string; lastName?: string; avatarUrl?: string | null; role?: string };
+    let session: DemoSettingsSession | null = null;
+    try { session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as DemoSettingsSession | null; } catch { session = null; }
+    if (!session?.id || !session.role || session.role === 'platform_admin') return json({ message: 'Sign in to manage personal settings.' }, 401);
+    const securityKey = `hrm-prototype-security-state-${session.id}`;
+    const personalKey = `hrm-prototype-personal-settings-${session.id}`;
+    const currentEmployee = employees.find((employee) => employee.user.id === session?.id);
+    const roleUser = organizationUser(session.role);
     let personal: Record<string, unknown> = {};
-    try { personal = JSON.parse(localStorage.getItem('hrm-prototype-personal-settings') ?? '{}') as Record<string, unknown>; } catch { personal = {}; }
+    try { personal = JSON.parse(localStorage.getItem(personalKey) ?? '{}') as Record<string, unknown>; if (!personal || Array.isArray(personal) || typeof personal !== 'object') personal = {}; } catch { personal = {}; }
     let security: { lastPasswordChangedAt: string | null; events: Array<{ id: string; action: string; createdAt: string; ipAddress: string | null; userAgent: string | null }>; revokedSessionIds: string[] } = { lastPasswordChangedAt: null, events: [], revokedSessionIds: [] };
     try { security = { ...security, ...JSON.parse(localStorage.getItem(securityKey) ?? '{}') } as typeof security; } catch { /* Use the deterministic demo defaults. */ }
     const sessions = [{ id: 'session-current', isCurrent: true, userAgent: 'This browser · Current device', ipAddress: 'Not recorded', createdAt: new Date().toISOString(), expiresAt: '2027-01-17T00:00:00.000Z' }, { id: 'session-laptop', isCurrent: false, userAgent: 'Chrome · Bengaluru office', ipAddress: 'Not recorded', createdAt: '2026-12-17T08:30:00.000Z', expiresAt: '2027-01-17T08:30:00.000Z' }].filter((session) => session.isCurrent || !security.revokedSessionIds.includes(session.id));
     if (path === '/settings/personal' && ['PATCH', 'PUT'].includes(method)) {
       personal = { ...personal, ...body };
-      localStorage.setItem('hrm-prototype-personal-settings', JSON.stringify(personal));
+      localStorage.setItem(personalKey, JSON.stringify(personal));
       return json(personal);
     }
     if (path.endsWith('/sessions') && method === 'GET') return json(sessions);
@@ -747,22 +753,36 @@ function responseFor(pathname: string, init: RequestInit) {
     if (path.endsWith('/sessions/revoke-others') && method === 'POST') { const revokedCount = sessions.filter((item) => !item.isCurrent).length; security.revokedSessionIds = [...new Set([...security.revokedSessionIds, ...sessions.filter((item) => !item.isCurrent).map((item) => item.id)])]; localStorage.setItem(securityKey, JSON.stringify(security)); return json({ success: true, revokedCount }); }
     if (path.includes('/sessions/') && method === 'DELETE') { const id = decodeURIComponent(path.split('/').at(-1) ?? ''); if (id !== 'session-current' && sessions.some((item) => item.id === id)) security.revokedSessionIds = [...new Set([...security.revokedSessionIds, id])]; localStorage.setItem(securityKey, JSON.stringify(security)); return json({ success: true, revokedCount: 1 }); }
     if (path.endsWith('/password') && ['PATCH', 'POST'].includes(method)) { security.lastPasswordChangedAt = new Date().toISOString(); security.events.unshift({ id: `security-event-${Date.now()}`, action: 'password.changed', createdAt: security.lastPasswordChangedAt, ipAddress: null, userAgent: 'Current browser' }); security.revokedSessionIds = [...new Set([...security.revokedSessionIds, ...sessions.filter((item) => !item.isCurrent).map((item) => item.id)])]; localStorage.setItem(securityKey, JSON.stringify(security)); return json({ success: true, message: 'Password change recorded in this demo. No password is stored.' }); }
-    return json({ ...personal, profilePhoto: session?.avatarUrl !== undefined ? session.avatarUrl : personal.profilePhoto ?? organizationUser().user.avatarUrl, firstName: personal.firstName ?? session?.firstName ?? organizationUser().user.firstName, lastName: personal.lastName ?? session?.lastName ?? organizationUser().user.lastName, email: session?.email ?? organizationUser().user.email, user: { ...organizationUser().user, ...personal, avatarUrl: session?.avatarUrl !== undefined ? session.avatarUrl : organizationUser().user.avatarUrl } });
+    return json({ ...personal, profilePhoto: session.avatarUrl !== undefined ? session.avatarUrl : personal.profilePhoto ?? roleUser.user.avatarUrl, firstName: personal.firstName ?? session.firstName ?? roleUser.user.firstName, lastName: personal.lastName ?? session.lastName ?? roleUser.user.lastName, email: session.email ?? roleUser.user.email, jobTitle: personal.jobTitle ?? currentEmployee?.designation?.name ?? currentEmployee?.designation ?? '', department: personal.department ?? currentEmployee?.department?.name ?? currentEmployee?.department ?? '', timezone: personal.timezone ?? 'Asia/Kolkata', dateFormat: personal.dateFormat ?? 'DD/MM/YYYY', user: { ...roleUser.user, ...personal, id: session.id, email: session.email ?? roleUser.user.email, firstName: personal.firstName ?? session.firstName ?? roleUser.user.firstName, lastName: personal.lastName ?? session.lastName ?? roleUser.user.lastName, avatarUrl: session.avatarUrl !== undefined ? session.avatarUrl : roleUser.user.avatarUrl } });
+  }
+  if (path.startsWith('/settings/organization/roles') || path.startsWith('/settings/organization/permissions')) {
+    let actor: { id?: string; role?: string; permissions?: string[] } | null = null;
+    try { actor = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { id?: string; role?: string; permissions?: string[] } | null; } catch { actor = null; }
+    if (!actor?.id || actor.role !== 'org_admin') return json({ message: 'Organization role and permission details are restricted to organization administrators.' }, actor?.id ? 403 : 401);
   }
   if (path.includes('/settings/organization/roles')) return json([{ id: 'role-admin', name: 'Organization Admin', key: 'org_admin', permissionKeys: ['*'], isSystem: true }, { id: 'role-hr', name: 'HR Manager', key: 'hr_manager', permissionKeys: ['employees.read', 'leave.manage'], isSystem: false }]);
   if (path.includes('/settings/organization/permissions')) return json([{ key: 'employees.read', name: 'View employees' }, { key: 'leave.manage', name: 'Manage leave' }]);
-  if (path === '/settings/organization' && ['PATCH', 'PUT'].includes(method)) {
-    let currentSettings: Record<string, unknown> = {};
-    try { currentSettings = JSON.parse(localStorage.getItem('hrm-prototype-organization-settings') ?? '{}') as Record<string, unknown>; } catch { currentSettings = {}; }
-    const saved = { ...currentSettings, ...body };
-    localStorage.setItem('hrm-prototype-organization-settings', JSON.stringify(saved));
-    return json(saved);
-  }
   if (path === '/settings/organization' || path === '/settings/organization/') {
+    type DemoSettingsActor = { id?: string; role?: string; permissions?: string[] };
+    let actor: DemoSettingsActor | null = null;
+    try { actor = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as DemoSettingsActor | null; } catch { actor = null; }
+    if (!actor?.id || !actor.role || actor.role === 'employee' || actor.role === 'platform_admin') return json({ message: 'You do not have access to organization settings.' }, actor?.id ? 403 : 401);
+    const isAdmin = actor.role === 'org_admin';
+    if (method === 'PATCH' || method === 'PUT') {
+      if (!isAdmin && !actor.permissions?.includes('settings.hr.manage')) return json({ message: 'You do not have permission to update organization settings.' }, 403);
+      const permitted = isAdmin ? body : Object.fromEntries(Object.entries(body).filter(([key]) => ['workSchedules','shiftManagement','attendancePolicies','leavePolicies','holidayCalendar','payrollConfiguration','recruitmentConfiguration','notificationConfiguration'].includes(key)));
+      if (!isAdmin && Object.keys(permitted).length !== Object.keys(body).length) return json({ message: 'Some organization fields require organization administrator access.' }, 403);
+      let currentSettings: Record<string, unknown> = {};
+      try { currentSettings = JSON.parse(localStorage.getItem('hrm-prototype-organization-settings') ?? '{}') as Record<string, unknown>; if (!currentSettings || Array.isArray(currentSettings) || typeof currentSettings !== 'object') currentSettings = {}; } catch { currentSettings = {}; }
+      const saved = { ...currentSettings, ...permitted };
+      localStorage.setItem('hrm-prototype-organization-settings', JSON.stringify(saved));
+      return json(saved);
+    }
     let saved: Record<string, unknown> = {};
-    try { saved = JSON.parse(localStorage.getItem('hrm-prototype-organization-settings') ?? '{}') as Record<string, unknown>; } catch { saved = {}; }
+    try { saved = JSON.parse(localStorage.getItem('hrm-prototype-organization-settings') ?? '{}') as Record<string, unknown>; if (!saved || Array.isArray(saved) || typeof saved !== 'object') saved = {}; } catch { saved = {}; }
+    if (!isAdmin) saved = Object.fromEntries(Object.entries(saved).filter(([key]) => ['workSchedules','shiftManagement','attendancePolicies','leavePolicies','holidayCalendar','payrollConfiguration','recruitmentConfiguration','notificationConfiguration'].includes(key)));
     const logo = localStorage.getItem('hrm-prototype-company-logo');
-    return json({ name: prototypeOrganization.name, companyName: prototypeOrganization.name, companyEmail: 'people@suryatech.in', slug: prototypeOrganization.slug, timezone: 'Asia/Kolkata', currency: 'INR', dateFormat: 'DD/MM/YYYY', weekStartsOn: 'MONDAY', theme: 'light', settings: {}, departments, ...saved, ...(logo ? { companyLogoRef: `company-logo:${logo}` } : {}) });
+    return json({ name: prototypeOrganization.name, companyName: prototypeOrganization.name, companyDescription: 'Suryatech Industries Pvt Ltd people operations workspace.', companyEmail: 'people@suryatech.in', slug: prototypeOrganization.slug, timezone: 'Asia/Kolkata', currency: 'INR', dateFormat: 'DD/MM/YYYY', weekStartsOn: 'MONDAY', theme: 'light', settings: {}, departments, ...saved, ...(logo ? { companyLogoRef: `company-logo:${logo}` } : {}) });
   }
   if (path === '/settings/organization/logo') return localStorage.getItem('hrm-prototype-company-logo') ? json({ companyLogoRef: `company-logo:${localStorage.getItem('hrm-prototype-company-logo')}` }) : json({ message: 'No organization logo uploaded.' }, 404);
   if (path.includes('/settings/platform')) return json({ companyName: 'Suryatech Industries Pvt Ltd', timezone: 'Asia/Kolkata', currency: 'INR', features: {} });
