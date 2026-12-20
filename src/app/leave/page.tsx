@@ -125,6 +125,7 @@ export default function LeavePage() {
       <div className="flex flex-wrap gap-3">
         {role === 'employee' && <><Link href="/leave/apply"><Button>Apply for leave</Button></Link>
         <Link href="/leave/applications"><Button variant="outline">My applications</Button></Link></>}
+        {(role === 'org_admin' || role === 'hr_manager') && <Link href="/leave/applications"><Button variant="outline">All applications</Button></Link>}
         <Link href="/leave/approvals"><Button variant="outline">Approvals</Button></Link>
         <Link href="/leave/types"><Button variant="outline">Leave types</Button></Link>
         <Link href="/leave/balances"><Button variant="outline">Balances</Button></Link>

@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
 import { Sidebar } from './Sidebar';
+import { ModuleGuide } from './ModuleGuide';
 import { Topbar } from './Topbar';
 import { Breadcrumbs } from './Breadcrumbs';
 
@@ -126,6 +127,7 @@ export function AppShell({
   })();
   const requiredModule = pathname.startsWith('/projects') ? 'projects'
     : pathname.startsWith('/vendors') ? 'vendors'
+    : pathname.startsWith('/recruitment') ? 'recruitment'
     : pathname.startsWith('/lifecycle') ? null
     : pathname.startsWith('/documents') ? 'documents'
       : pathname.startsWith('/ai/chat') || pathname.startsWith('/ai-assistant') ? 'ai-reporting'
@@ -433,7 +435,7 @@ export function AppShell({
                 <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground" role="status">
                   Verifying Enterprise lifecycle access…
                 </div>
-              ) : children}
+              ) : <><ModuleGuide role={user?.role ?? 'guest'} />{children}</>}
             </div>
           )}
         </main>

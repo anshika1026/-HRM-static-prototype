@@ -29,7 +29,7 @@ export type LeaveBalance = {
   adjustmentDays: number;
   availableDays: number;
   leaveType?: { id: string; name: string; code: string; paid: boolean };
-  employeeProfile?: { id: string; employeeId: string; user?: { firstName: string; lastName: string; email: string } };
+  employeeProfile?: { id: string; employeeId: string; user?: { firstName: string; lastName: string; email: string }; department?: { id: string; name: string } };
 };
 
 export type DepartmentLeavePolicy = {
@@ -69,7 +69,7 @@ export type LeaveApplication = {
   cancelledAt?: string | null;
   cancellationReason?: string | null;
   leaveType?: { id: string; code: string; name: string; paid: boolean };
-  employeeProfile?: { id: string; employeeId: string; user?: { firstName: string; lastName: string; email: string } };
+  employeeProfile?: { id: string; employeeId: string; user?: { firstName: string; lastName: string; email: string }; department?: { id: string; name: string } };
   approvals?: LeaveApproval[];
 };
 

@@ -22,7 +22,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <DashboardAnalytics user={user} />
-      {user?.permissions.includes('attendance.checkin') && !(['org_admin', 'hr_manager'].includes(user.role ?? '') && user.planModules?.includes('onboarding-offboarding')) && (
+      {user?.permissions?.includes('attendance.checkin') && !(['org_admin', 'hr_manager'].includes(user.role ?? '') && user.planModules?.includes('onboarding-offboarding')) && (
         <div className="max-w-3xl">
           <EmployeeAttendanceQuickActions role={user?.role} />
         </div>

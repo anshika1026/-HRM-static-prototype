@@ -57,7 +57,7 @@ export default function RecruitmentApplicationsPage() {
       const bodies: unknown[] = await Promise.all(responses.map((response) => response.json()));
       const failed = responses.findIndex((response) => !response.ok);
       if (failed >= 0) throw new Error(responseMessage(bodies[failed], `Request failed (${responses[failed]?.status})`));
-      setApplications(bodies[0] as Application[]);
+      setApplications(Array.isArray(bodies[0]) ? bodies[0] as Application[] : ((bodies[0] as { items?: Application[] })?.items ?? []));
       setCandidates((bodies[1] as { items: Candidate[] }).items);
       setJobs((bodies[2] as { items: Job[] }).items);
     } catch (reason) {

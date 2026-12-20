@@ -1,4 +1,4 @@
-import { attendance, candidates, demoAssets, demoPolicies, demoTasks, departments, employees, leaveRequests, mockLists, notifications, prototypeOrganization } from './prototype-data';
+import { attendance, candidates, demoAssets, demoPolicies, demoTasks, departments, employees, leaveRequests, mockLists, notifications, prototypeOrganization, subscriptionPlans } from './prototype-data';
 
 type MockRecord = { id?: string; [key: string]: unknown };
 const lists: Record<string, MockRecord[]> = Object.fromEntries(Object.entries(mockLists).map(([key, value]) => [key, [...value] as MockRecord[]]));
@@ -24,6 +24,18 @@ function restoreLists() {
       const savedById = new Map(value.filter((item): item is MockRecord => Boolean(item && typeof item === 'object' && 'id' in item)).map((item) => [String(item.id), item]));
       const baseIds = new Set(base.map((item) => item.id).filter(Boolean));
       lists[key] = [...base.map((item) => ({ ...item, ...(savedById.get(String(item.id)) ?? {}) })), ...value.filter((item): item is MockRecord => Boolean(item && typeof item === 'object' && (!('id' in item) || !baseIds.has(String(item.id)))))];
+    }
+    const baseAttendance = new Map(attendance.map((item) => [item.id, item]));
+    for (const key of ['attendance', 'attendance-records']) {
+      if (!lists[key]) continue;
+      lists[key] = (lists[key] ?? []).map((item) => {
+        if (item.locationSource !== 'DEMO' && !String(item.locationAddress ?? '').toLowerCase().includes('demo office area')) return item;
+        return { ...(baseAttendance.get(String(item.id)) ?? item), ...item, ...(baseAttendance.get(String(item.id)) ?? {}) };
+      });
+    }
+    // Restore newly added mock employees into the shared selector fixtures.
+    for (const item of lists.employees ?? []) {
+      if (!employees.some((employee) => employee.id === item.id)) employees.push(item as unknown as typeof employees[number]);
     }
   } catch { /* Ignore unavailable or invalid browser storage and use the fixtures. */ }
 }
@@ -61,7 +73,7 @@ function resourceFor(path: string) {
 }
 function organizationUser(role = 'org_admin') {
   const employee = role === 'hr_manager' ? employees[13]! : role === 'employee' ? employees[0]! : employees[1]!;
-  return { user: { id: employee.user.id, email: employee.user.email, firstName: employee.firstName, lastName: employee.lastName, avatarUrl: employee.user.avatarUrl, locale: 'en' }, organization: prototypeOrganization, role, permissions: ['*', 'attendance.checkin', 'leave.manage.types', 'projects.manage'], planModules: ['employees', 'documents', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'onboarding-offboarding', 'employee-engagement', 'policy-compliance'], subscriptionPlanKey: 'enterprise', subscriptionStatus: 'ACTIVE', subscriptionAccessRestricted: false };
+  return { user: { id: employee.user.id, email: employee.user.email, firstName: employee.firstName, lastName: employee.lastName, avatarUrl: employee.user.avatarUrl, locale: 'en' }, organization: prototypeOrganization, role, permissions: ['*', 'attendance.checkin', 'leave.manage.types', 'projects.manage'], planModules: [...subscriptionPlans.find((plan) => plan.key === 'enterprise')!.entitlements.modules], subscriptionPlanKey: 'enterprise', subscriptionStatus: 'ACTIVE', subscriptionAccessRestricted: false };
 }
 function demoLeaveBalances(profiles: typeof employees) {
   const definitions = [
@@ -218,6 +230,59 @@ function responseFor(pathname: string, init: RequestInit) {
     const session = JSON.parse(localStorage.getItem('hrm-prototype-user') ?? 'null') as { id?: string; avatarUrl?: string | null } | null; const self = employees.find((employee) => employee.user.id === session?.id) ?? employees[1]!;
     return json({ ...self, dateOfBirth: '1996-04-18', gender: 'MALE', nationality: 'Indian', organization: prototypeOrganization, workShift: { id: 'shift-day', name: 'Standard Day Shift' }, profileDetails: { personalEmail: `${self.user.firstName.toLowerCase()}.${self.user.lastName.toLowerCase()}@mail.example.in`, alternatePhone: null, maritalStatus: 'Not specified', bloodGroup: 'O+', currentAddress: 'Indiranagar, Bengaluru', permanentAddress: 'Mysuru, Karnataka', city: self.branch.name, state: 'Karnataka', country: 'India', postalCode: '560038', emergencyContactName: 'Demo family contact', emergencyContactRelationship: 'Parent', emergencyContactPhone: '+91 98765 43210', emergencyContactEmail: 'family@example.in', probationEndDate: '2027-04-18', confirmationDate: null, workLocation: self.branch.name, businessUnit: self.department.name, team: self.department.name, costCenter: `CC-${self.department.id}`, employeeCategory: 'Permanent', noticePeriodDays: 60, contractStartDate: self.hireDate, contractEndDate: null, exitDate: null, exitReason: null }, manager: self.manager ? { employeeId: employees[1]!.employeeId, user: employees[1]!.user } : { employeeId: employees[1]!.employeeId, user: employees[1]!.user }, user: { ...self.user, avatarUrl: session?.avatarUrl ?? self.user.avatarUrl, phone: self.phone } });
   }
+  if (path === '/employees/departments') return json(clone(departments));
+  if (path === '/employees/branches') return json(clone([...new Map(employees.map((employee) => [employee.branch.id, employee.branch])).values()]));
+  if (path === '/employees/designations') return json(clone([...new Map(employees.map((employee) => [employee.designation.id, { ...employee.designation, departmentId: employee.department.id }])).values()]));
+  if (path === '/employees/profile-options') return json([]);
+  if (path === '/employees' && method === 'POST') {
+    if (!canDemo('employees.create')) return json({ message: 'Your role cannot create employee records.' }, 403);
+    const firstName = String(body.firstName ?? '').trim();
+    const lastName = String(body.lastName ?? '').trim();
+    const email = String(body.workEmail ?? '').trim().toLowerCase();
+    const department = departments.find((item) => item.id === body.departmentId);
+    const designation = employees.find((item) => item.designation.id === body.designationId)?.designation;
+    const branch = employees.find((item) => item.branch.id === body.branchId)?.branch;
+    if (!firstName || !lastName || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !body.hireDate || !body.employmentType || !department || !designation || !branch) return json({ message: 'Complete the required name, work email, joining date, employment type, department, designation, and branch fields.' }, 400);
+    if (employees.some((item) => item.email.toLowerCase() === email)) return json({ message: 'An employee with this work email already exists.' }, 409);
+    const numericIds = employees.map((item) => Number(item.employeeId.match(/(\d+)$/)?.[1] ?? 0));
+    const employeeId = String(body.employeeId ?? '').trim() || `EMP-${String(Math.max(1000, ...numericIds) + 1).padStart(4, '0')}`;
+    if (employees.some((item) => item.employeeId.toLowerCase() === employeeId.toLowerCase())) return json({ message: 'This employee ID is already in use.' }, 409);
+    const manager = employees.find((item) => item.id === body.managerId || item.user.id === body.managerId);
+    const created = {
+      id: `employee-${Date.now()}`, employeeId, firstName, lastName, name: `${firstName} ${lastName}`, email,
+      phone: String(body.phone ?? ''), department: clone(department), designation: clone(designation), branch: clone(branch),
+      departmentId: department.id, designationId: designation.id, branchId: branch.id, manager: manager ? `${manager.firstName} ${manager.lastName}` : null,
+      employmentType: String(body.employmentType), employmentStatus: String(body.employmentStatus ?? 'ACTIVE'), status: String(body.employmentStatus ?? 'ACTIVE'),
+      hireDate: String(body.hireDate), joiningDate: String(body.hireDate), salary: 0, annualSalary: 0, organizationId: prototypeOrganization.id,
+      employeeRole: 'Employee', profileDetails: (body.profileDetails && typeof body.profileDetails === 'object' ? body.profileDetails : {}) as Record<string, unknown>,
+      user: { id: `user-${Date.now()}`, firstName, lastName, email, avatarUrl: null }, organization: prototypeOrganization,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    };
+    employees.push(created);
+    for (const key of ['employees', 'employee-profiles', 'organization-members']) {
+      const collection = lists[key] ?? (lists[key] = []);
+      collection.unshift(created);
+    }
+    saveLists();
+    return json(clone(created), 201);
+  }
+  if (path === '/employees/stats' || path.startsWith('/employees/stats?')) {
+    const self = demoEmployeeRecord();
+    const rows = self ? [self] : employees;
+    const active = rows.filter((employee) => employee.employmentStatus === 'ACTIVE').length;
+    const onLeave = rows.filter((employee) => employee.employmentStatus === 'LEAVE_WITHOUT_PAY').length;
+    const month = new Date().toISOString().slice(0, 7);
+    const newJoiners = rows.filter((employee) => String(employee.hireDate ?? '').startsWith(month)).length;
+    return json({ total: rows.length, active, onLeave, newJoiners, totalEmployees: rows.length });
+  }
+  if (path.startsWith('/employees/')) {
+    const parts = path.split('/').filter(Boolean);
+    const employee = employees.find((item) => item.id === parts[1] || item.employeeId === parts[1]);
+    if (!employee) return json({ message: 'Employee not found.' }, 404);
+    if (method === 'GET' && (parts.length === 2 || parts[2] === 'profile')) { const record = employee as unknown as MockRecord; return json(clone({ ...record, organization: prototypeOrganization, profileDetails: record.profileDetails ?? {}, manager: typeof record.manager === 'string' ? employees.find((item) => `${item.firstName} ${item.lastName}` === record.manager) ?? null : record.manager })); }
+    if (method === 'PATCH' && parts[2] === 'status') { if (!canDemo('employees.update')) return json({ message: 'Your role cannot update employees.' }, 403); Object.assign(employee, { employmentStatus: body.status, status: body.status, updatedAt: new Date().toISOString() }); saveLists(); return json(clone(employee)); }
+    if (method === 'PATCH' && parts.length === 2) { if (!canDemo('employees.update')) return json({ message: 'Your role cannot update employees.' }, 403); Object.assign(employee, { ...body, updatedAt: new Date().toISOString() }); saveLists(); return json(clone(employee)); }
+  }
   if (path.startsWith('/holidays')) return json([
     { id: 'holiday-1', name: 'Christmas Day', date: '2026-12-25', branchId: null, departmentId: null, type: 'PUBLIC', paid: true },
     { id: 'holiday-2', name: 'Republic Day', date: '2027-01-26', branchId: null, departmentId: null, type: 'PUBLIC', paid: true },
@@ -263,7 +328,7 @@ function responseFor(pathname: string, init: RequestInit) {
       documents: documentRows,
     });
   }
-  if (path === '/api/v1/products' || path === '/api/v1/products/') return json([{ id: 'product-hrm', slug: 'people-pilot-hrm', name: 'Suryatech HRM', description: 'A connected people operations workspace for growing teams.', plans: [{ id: 'plan-enterprise', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', entitlements: { maxEmployees: 500, maxStorageMb: 50000, modules: ['Attendance', 'Leave', 'Payroll', 'Recruitment', 'Projects'] }, prices: [{ id: 'price-monthly', billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR' }, { id: 'price-yearly', billingInterval: 'YEARLY', amountMinor: 2499000, currency: 'INR' }] }] }]);
+  if (path === '/api/v1/products' || path === '/api/v1/products/') return json([{ id: 'product-hrm', slug: 'hrm', name: 'Suryatech HRM', description: 'A connected people operations workspace for growing teams.', plans: subscriptionPlans }]);
   if (path.includes('/api/v1/checkout/orders') && method === 'POST' && !path.includes('payment-session')) return json({ orderId: 'order-demo-2026', accessToken: 'demo-access-token' }, 201);
   if (path.includes('/payment-session')) return json({ provider: 'demo', checkoutUrl: '/checkout/result?demo=success' });
   if (path === '/public/jobs' || path.startsWith('/public/jobs?')) return json({ items: [{ slug: 'senior-software-engineer', title: 'Senior Software Engineer', description: 'Build reliable products for teams across India.', location: 'Bengaluru, Karnataka', employmentType: 'FULL_TIME', department: { name: 'Engineering' }, organization: { slug: 'suryatech', name: prototypeOrganization.name } }, { slug: 'people-operations-associate', title: 'People Operations Associate', description: 'Help create a thoughtful employee experience.', location: 'Mumbai, Maharashtra', employmentType: 'FULL_TIME', department: { name: 'Human Resources' }, organization: { slug: 'suryatech', name: prototypeOrganization.name } }] });
@@ -415,18 +480,57 @@ function responseFor(pathname: string, init: RequestInit) {
     if (path === '/training/catalog') return json(programs.filter((program) => program.isPublished));
     if (path === '/training/management') return json(clone(programs));
     if (path === '/training/management/enrollments') return json([{ id: 'training-enrollment-1', status: 'COMPLETION_PENDING', title: 'Workplace Security Essentials', employeeProfileId: employees[0]!.id, employeeId: employees[0]!.employeeId, firstName: employees[0]!.firstName, lastName: employees[0]!.lastName, email: employees[0]!.email }]);
-    if (path === '/training/management/options') return json({ departments, employees: employees.map(({ id, employeeId, firstName, lastName }) => ({ id, employeeId, firstName, lastName })) });
-    return json({ success: true, newEnrollments: 1 });
+    if (path === '/training/management/options') return json({ departments, employees: employees.map(({ id, employeeId, firstName, lastName, employmentStatus }) => ({ id, employeeId, firstName, lastName, employmentStatus })) });
+    const assignMatch = path.match(/^\/training\/programs\/([^/]+)\/assign$/);
+    if (assignMatch && method === 'POST') {
+      if (!canDemo('training.manage')) return json({ message: 'Your role cannot assign training.' }, 403);
+      const program = programs.find((item) => item.id === assignMatch[1]);
+      if (!program) return json({ message: 'Training program not found.' }, 404);
+      const selected = Array.isArray(body.employeeProfileIds) ? body.employeeProfileIds.map(String) : [];
+      const targets = employees.filter((employee) => employee.employmentStatus === 'ACTIVE' && (selected.includes(employee.id) || (body.departmentId && employee.department.id === body.departmentId)));
+      const enrollments = (lists['training-enrollments'] ??= []);
+      const created = targets.filter((employee) => !enrollments.some((item) => item.programId === program.id && item.employeeProfileId === employee.id)).map((employee) => ({ id: `training-enrollment-${program.id}-${employee.id}`, programId: program.id, employeeProfileId: employee.id, employeeId: employee.employeeId, firstName: employee.firstName, lastName: employee.lastName, status: 'ASSIGNED', assignedAt: new Date().toISOString() }));
+      enrollments.push(...created);
+      program.assignedCount = Number(program.assignedCount ?? 0) + created.length;
+      return json({ success: true, newEnrollments: created.length, enrollments: clone(created) });
+    }
+    return json({ success: true, newEnrollments: 0 });
   }
   if (path.startsWith('/vendors')) {
-    const rows: MockRecord[] = (lists.vendors ?? []).map((vendor, index) => ({ ...vendor, vendorName: vendor.vendorName ?? vendor.name, contactPerson: vendor.contactPerson ?? vendor.contactName, email: vendor.email ?? `vendor${index + 1}@example.in`, phone: vendor.phone ?? '+91 98765 43210', address: vendor.address ?? vendor.city ?? 'Bengaluru, India', description: vendor.description ?? 'Demo vendor record', rating: vendor.rating ?? 4, notes: vendor.notes ?? '', createdAt: vendor.createdAt ?? `2026-11-${String((index % 25) + 1).padStart(2, '0')}T09:00:00.000Z`, purchaseCount: 1 + (index % 3), totalSpend: String(vendor.annualSpend ?? 180000), firstPurchaseDate: '2026-10-01', lastPurchaseDate: '2026-12-01', purchases: vendor.purchases ?? [] }));
+    const rows: MockRecord[] = lists.vendors ?? (lists.vendors = []);
+    rows.forEach((vendor, index) => Object.assign(vendor, { vendorName: vendor.vendorName ?? vendor.name, contactPerson: vendor.contactPerson ?? vendor.contactName, email: vendor.email ?? `vendor${index + 1}@example.in`, phone: vendor.phone ?? '+91 98765 43210', address: vendor.address ?? vendor.city ?? 'Bengaluru, India', paymentTerms: vendor.paymentTerms ?? 'Net 30', description: vendor.description ?? null, rating: vendor.rating ?? null, notes: vendor.notes ?? '', createdAt: vendor.createdAt ?? `2026-11-${String((index % 25) + 1).padStart(2, '0')}T09:00:00.000Z`, purchases: vendor.purchases ?? [] }));
+    const vendorId = path.split('/').filter(Boolean)[1];
+    const vendor = rows.find((item) => item.id === vendorId);
+    if (path === '/vendors' && method === 'POST') {
+      if (!canDemo('vendors.manage')) return json({ message: 'Your role cannot manage vendors.' }, 403);
+      const vendorName = String(body.vendorName ?? '').trim(); const category = String(body.category ?? '').trim(); const contactPerson = String(body.contactPerson ?? '').trim();
+      const email = String(body.email ?? '').trim();
+      if (vendorName.length < 2 || !category || !contactPerson || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return json({ message: 'Enter a vendor name, category, contact person, and a valid email address when provided.' }, 400);
+      const created = { id: `vendor-${Date.now()}`, vendorName, name: vendorName, category, contactPerson, email: email || null, phone: body.phone || null, address: body.address || null, paymentTerms: body.paymentTerms || null, status: 'ACTIVE', rating: null, notes: '', description: null, purchases: [], createdAt: new Date().toISOString() };
+      rows.unshift(created); return json(clone(created), 201);
+    }
+    if (path === '/vendors/purchases' && method === 'POST') {
+      const target = rows.find((item) => item.id === body.vendorId);
+      const title = String(body.title ?? body.description ?? '').trim(); const amount = Number(body.amount ?? body.totalPrice);
+      if (!target) return json({ message: 'Choose an existing vendor.' }, 404);
+      if (!title || !String(body.purchaseDate ?? '') || !Number.isFinite(amount) || amount <= 0) return json({ message: 'Enter a purchase title, date, and positive amount.' }, 400);
+      const purchases = Array.isArray(target.purchases) ? target.purchases as MockRecord[] : [];
+      const purchase = { id: `purchase-${Date.now()}`, title, description: title, purchaseDate: String(body.purchaseDate), amount, totalAmount: amount, quantity: 1, unitPrice: amount, referenceNumber: body.referenceNumber ?? body.subdescription ?? null, status: body.paymentStatus ?? body.status ?? 'Unpaid', paymentStatus: body.paymentStatus ?? body.status ?? 'Unpaid', paymentMethod: body.paymentMethod ?? '', paymentDetails: body.paymentDetails ?? '', notes: body.notes ?? body.dueDate ?? null };
+      purchases.unshift(purchase); target.purchases = purchases; target.purchaseCount = purchases.length; target.totalSpend = String(purchases.reduce((sum, item) => sum + Number(item.amount ?? item.totalAmount ?? 0), 0)); target.lastPurchaseDate = purchase.purchaseDate; target.firstPurchaseDate = purchases.at(-1)?.purchaseDate ?? purchase.purchaseDate;
+      return json(clone(purchase), 201);
+    }
+    if (vendor && path.endsWith('/status') && method === 'PATCH') { if (!canDemo('vendors.manage')) return json({ message: 'Your role cannot manage vendors.' }, 403); vendor.status = body.status; return json(clone(vendor)); }
+    if (vendor && method === 'PATCH') { if (!canDemo('vendors.manage')) return json({ message: 'Your role cannot manage vendors.' }, 403); Object.assign(vendor, body); return json(clone(vendor)); }
+    if (vendor && method === 'DELETE') { if (!canDemo('vendors.manage')) return json({ message: 'Your role cannot manage vendors.' }, 403); rows.splice(rows.indexOf(vendor), 1); return json({ success: true }); }
     if (path === '/vendors/stats' || path.startsWith('/vendors/stats?')) {
       const categories = [...new Set(rows.map((vendor) => String(vendor.category)))].map((category) => ({ category, count: rows.filter((vendor) => vendor.category === category).length }));
       return json({ total: rows.length, active: rows.filter((vendor) => vendor.status === 'ACTIVE').length, inactive: rows.filter((vendor) => vendor.status === 'INACTIVE').length, pending: rows.filter((vendor) => vendor.status === 'PENDING' || vendor.status === 'REVIEW').length, onHold: rows.filter((vendor) => vendor.status === 'ON_HOLD').length, categories });
     }
-    const vendorId = path.split('/').filter(Boolean)[1];
-    if (vendorId) return json(clone(rows.find((vendor) => vendor.id === vendorId) ?? rows[0]));
-    return json({ items: clone(rows), total: rows.length, page: 1, limit: 5, pages: Math.max(1, Math.ceil(rows.length / 5)) });
+    if (vendorId && path.split('/').filter(Boolean).length === 2) return vendor ? json(clone({ ...vendor, purchaseCount: (vendor.purchases as unknown[] | undefined)?.length ?? 0, totalSpend: String((vendor.purchases as Array<{ amount?: number }> | undefined)?.reduce((sum, item) => sum + Number(item.amount ?? 0), 0) ?? 0) })) : json({ message: 'Vendor not found.' }, 404);
+    const query = new URL(path, 'https://prototype.invalid').searchParams; const term = (query.get('search') ?? '').toLowerCase();
+    let filtered = rows.filter((item) => (!term || `${item.vendorName} ${item.contactPerson} ${item.email} ${item.category}`.toLowerCase().includes(term)) && (!query.has('status') || item.status === query.get('status')) && (!query.has('category') || item.category === query.get('category')));
+    const total = filtered.length; const page = Math.max(1, Number(query.get('page') ?? 1)); const limit = Math.max(1, Number(query.get('limit') ?? 5)); filtered = filtered.slice((page - 1) * limit, page * limit);
+    return json({ items: clone(filtered), total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) });
   }
   if (path === '/attendance/admin/roster' || path.startsWith('/attendance/admin/roster?')) {
     const date = new URL(path, 'https://prototype.invalid').searchParams.get('date') ?? new Date().toISOString().slice(0, 10);
@@ -443,7 +547,32 @@ function responseFor(pathname: string, init: RequestInit) {
     }
     if (path.startsWith('/leave/department-policies')) return json(departments.flatMap((department) => (lists['leave-types'] ?? []).map((leaveType) => ({ id: `policy-${department.id}-${leaveType.id}`, departmentId: department.id, leaveTypeId: leaveType.id, year: new Date().getFullYear(), entitlementDays: Number(leaveType.annualAllowance ?? 12), department, leaveType: { id: leaveType.id, name: leaveType.name, code: String(leaveType.name).slice(0, 3).toUpperCase() } }))));
     if (path.startsWith('/leave/approvals/pending')) return json([]);
-    if (path.startsWith('/leave/applications')) { const rows = (lists['leave-requests'] ?? []).map((item) => { const employeeProfile = item.employeeProfile as { id: string; employeeId?: string; user?: { firstName: string; lastName: string; email: string } }; const leaveType = item.leaveType as { id?: string; name?: string } | undefined; return { organizationId: prototypeOrganization.id, employeeProfileId: employeeProfile.id, leaveTypeId: leaveType?.id ?? 'lt-1', halfDayPeriod: 'NONE', daysRequested: item.days, submittedAt: item.createdAt ?? new Date().toISOString(), leaveType: { id: leaveType?.id ?? 'lt-1', code: 'CL', name: leaveType?.name ?? String(item.type ?? 'Leave'), paid: true }, ...item }; }); return json({ data: rows, meta: { page: 1, pageSize: 20, total: rows.length, totalPages: 1 } }); }
+    if (path.startsWith('/leave/applications/') && !path.startsWith('/leave/applications/mine')) {
+      const parts = path.split('/').filter(Boolean);
+      const record = (lists['leave-requests'] ?? []).find((item) => item.id === parts[2]);
+      if (!record) return json({ message: 'Leave application not found.' }, 404);
+      if (parts[3] === 'approve' || parts[3] === 'reject') {
+        if (!canDemo('leave.approve')) return json({ message: 'Your role cannot review leave applications.' }, 403);
+        const status = parts[3] === 'approve' ? 'APPROVED' : 'REJECTED';
+        Object.assign(record, { status, reviewedAt: new Date().toISOString(), reviewComment: body.comment ?? body.reason ?? null });
+        return json(clone(record));
+      }
+      if (parts[3] === 'cancel') {
+        if (self && (record.employeeProfile as { id?: string }).id !== self.id) return json({ message: 'You can only cancel your own leave.' }, 403);
+        Object.assign(record, { status: 'CANCELLED', cancelledAt: new Date().toISOString(), cancellationReason: body.reason ?? null });
+        return json(clone(record));
+      }
+      return json(clone(record));
+    }
+    if (path === '/leave/applications' && method === 'POST') {
+      const employee = self ?? employees.find((item) => item.id === body.employeeProfileId) ?? employees[0]!;
+      const leaveType = (lists['leave-types'] ?? []).find((item) => item.id === body.leaveTypeId);
+      if (!leaveType) return json({ message: 'Choose a valid leave type.' }, 400);
+      const created = { id: `leave-${Date.now()}`, employeeProfile: employee, employee, leaveType: { id: leaveType.id, name: leaveType.name, code: String(leaveType.name).slice(0, 3).toUpperCase(), paid: true }, type: leaveType.name, days: Number(body.daysRequested ?? 1), daysRequested: Number(body.daysRequested ?? 1), startDate: String(body.startDate ?? ''), endDate: String(body.endDate ?? body.startDate ?? ''), status: 'PENDING', reason: String(body.reason ?? ''), createdAt: new Date().toISOString() };
+      (lists['leave-requests'] ?? (lists['leave-requests'] = [])).unshift(created);
+      return json(clone(created), 201);
+    }
+    if (path.startsWith('/leave/applications')) { const rows = (lists['leave-requests'] ?? []).map((item) => { const employeeProfile = item.employeeProfile as { id: string; employeeId?: string; user?: { firstName: string; lastName: string; email: string }; department?: { id: string; name: string } }; const leaveType = item.leaveType as { id?: string; name?: string } | undefined; return { organizationId: prototypeOrganization.id, employeeProfileId: employeeProfile.id, leaveTypeId: leaveType?.id ?? 'lt-1', halfDayPeriod: 'NONE', daysRequested: item.days, submittedAt: item.createdAt ?? new Date().toISOString(), leaveType: { id: leaveType?.id ?? 'lt-1', code: 'CL', name: leaveType?.name ?? String(item.type ?? 'Leave'), paid: true }, ...item }; }); const visible = self ? rows.filter((item) => item.employeeProfileId === self.id) : rows; return json({ data: visible, meta: { page: 1, pageSize: 20, total: visible.length, totalPages: 1 } }); }
   }
   if (path.startsWith('/payroll/')) {
     const period = { id: 'period-2026-12', startDate: '2026-12-01', endDate: '2026-12-31', status: 'DRAFT', _count: { records: (lists['payroll-records'] ?? []).length } };
@@ -608,11 +737,11 @@ function responseFor(pathname: string, init: RequestInit) {
   if (path.includes('/payroll')) { const self = demoEmployeeRecord(); const records = (lists['payroll-records'] ?? []).filter((record) => !self || (record as { employeeProfile?: { id?: string } }).employeeProfile?.id === self.id); const gross = records.reduce((sum, record) => sum + Number((record as { grossPay?: number }).grossPay ?? 0), 0); const net = records.reduce((sum, record) => sum + Number((record as { netPay?: number }).netPay ?? 0), 0); return json(path.includes('dashboard') ? { totalEmployees: self ? 1 : records.length, totalGross: gross, totalNet: net, period: 'December 2026', records, summary: { grossPay: gross, netPay: net, employeeCount: self ? 1 : records.length } } : { data: records, items: records, records, periods: [{ id: 'period-2026-12', name: 'December 2026', status: 'READY' }], meta: { page: 1, pageSize: 20, total: records.length, totalPages: 1 } }); }
   if (path.startsWith('/subscriptions/')) {
     if (!canDemo('subscriptions.view')) return json({ message: 'Your role cannot access subscription management.' }, 403);
-    const monthlyPrice = { id: 'price-enterprise-monthly', amountMinor: 249900, currency: 'INR', billingInterval: 'MONTHLY' as const };
-    const yearlyPrice = { id: 'price-enterprise-yearly', amountMinor: 2499000, currency: 'INR', billingInterval: 'YEARLY' as const };
-    const plan = { id: 'plan-1', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', tierRank: 3, isActive: true, entitlements: { maxEmployees: 500, maxUsers: 500, maxStorageMb: 50000, modules: ['employees', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'documents', 'reports', 'policy-compliance', 'asset-management', 'onboarding-offboarding'] }, prices: [monthlyPrice, yearlyPrice] };
-    if (path === '/subscriptions/current') return json({ subscription: { id: 'subscription-1', status: 'ACTIVE', accessRestricted: false, renewalRequired: false, intentionallyPaused: false, startsAt: '2026-01-01T00:00:00.000Z', expiresAt: '2027-01-31T23:59:59.000Z', graceEndsAt: null, plan: { id: plan.id, key: plan.key, name: plan.name, tierRank: plan.tierRank }, scheduledChange: null, price: monthlyPrice, entitlements: plan.entitlements }, usage: { billableUsers: employees.length, employeeCount: employees.length, userLimit: 500, employeeLimit: 500, availableSeats: 500 - employees.length, availableEmployees: 500 - employees.length, perUserMonthlyFeeMinor: null, flatMonthlyFeeMinor: monthlyPrice.amountMinor, monthlyTotalMinor: monthlyPrice.amountMinor, billingTotalMinor: monthlyPrice.amountMinor, billingInterval: 'MONTHLY', isWithinLimit: true, isWithinEmployeeLimit: true }, daysRemaining: 44 });
-    if (path === '/subscriptions/plans') return json([plan]);
+    const plan = subscriptionPlans[1];
+    const monthlyPrice = plan.prices[0];
+    const yearlyPrice = plan.prices[1];
+    if (path === '/subscriptions/current') return json({ subscription: { id: 'subscription-1', status: 'ACTIVE', accessRestricted: false, renewalRequired: false, intentionallyPaused: false, startsAt: '2026-01-01T00:00:00.000Z', expiresAt: '2027-01-31T23:59:59.000Z', graceEndsAt: null, plan: { id: plan.id, key: plan.key, name: plan.name, tierRank: plan.tierRank }, scheduledChange: null, price: monthlyPrice, entitlements: plan.entitlements }, usage: { billableUsers: employees.length, employeeCount: employees.length, userLimit: plan.entitlements.maxUsers, employeeLimit: plan.entitlements.maxEmployees, availableSeats: plan.entitlements.maxUsers - employees.length, availableEmployees: plan.entitlements.maxEmployees - employees.length, perUserMonthlyFeeMinor: plan.entitlements.perUserMonthlyFeeMinor, flatMonthlyFeeMinor: monthlyPrice.amountMinor, monthlyTotalMinor: monthlyPrice.amountMinor, billingTotalMinor: monthlyPrice.amountMinor, billingInterval: 'MONTHLY', isWithinLimit: true, isWithinEmployeeLimit: true }, daysRemaining: 44 });
+    if (path === '/subscriptions/plans') return json(subscriptionPlans.map((item) => ({ ...item, isActive: true })));
     if (path === '/subscriptions/history' || path === '/subscriptions/payments') return json([]);
     if (path.includes('/checkout')) return json({ message: 'Checkout is unavailable in the static demo. No payment was started.' }, 400);
     if (path === '/subscriptions/downgrade' || path === '/subscriptions/downgrade/cancel') return json({ message: 'Plan scheduling is unavailable in the static demo.' }, 400);
@@ -787,7 +916,48 @@ function responseFor(pathname: string, init: RequestInit) {
   if (path === '/settings/organization/logo') return localStorage.getItem('hrm-prototype-company-logo') ? json({ companyLogoRef: `company-logo:${localStorage.getItem('hrm-prototype-company-logo')}` }) : json({ message: 'No organization logo uploaded.' }, 404);
   if (path.includes('/settings/platform')) return json({ companyName: 'Suryatech Industries Pvt Ltd', timezone: 'Asia/Kolkata', currency: 'INR', features: {} });
   if (path.includes('/recruitment/public-analytics')) return json([{ month: 'Dec', views: 240, applications: 36 }]);
-  if (path.includes('/recruitment')) return json(path.includes('/applications') ? lists.applications : { items: lists[resourceFor(path)] ?? [], data: lists[resourceFor(path)] ?? [], candidates: lists.candidates, applications: lists.applications, interviews: lists.interviews ?? [], offers: lists.offers ?? [], total: (lists[resourceFor(path)] ?? []).length, page: 1, pageSize: 100, meta: { page: 1, pageSize: 100, total: (lists[resourceFor(path)] ?? []).length, totalPages: 1 } });
+  if (path.includes('/recruitment')) {
+    const apps = lists.applications ?? (lists.applications = []);
+    const interviewRows = lists.interviews ?? (lists.interviews = []);
+    const parts = path.split('/').filter(Boolean);
+    if (path === '/recruitment/applications' && method === 'POST') {
+      const candidate = (lists.candidates ?? []).find((item) => item.id === body.candidateId);
+      const jobOpening = (lists['job-openings'] ?? []).find((item) => item.id === body.jobOpeningId);
+      if (!candidate || !jobOpening) return json({ message: 'Choose an existing candidate and job opening.' }, 400);
+      const created = { id: `application-${Date.now()}`, candidate, jobOpening, stage: 'APPLIED', status: 'APPLIED', referenceNumber: `STI-APP-${Date.now().toString().slice(-6)}`, source: 'Internal', hasResume: false, stageHistory: [{ id: `stage-${Date.now()}`, fromStage: null, toStage: 'APPLIED', createdAt: new Date().toISOString() }] };
+      apps.unshift(created); return json(clone(created), 201);
+    }
+    if (parts[1] === 'applications' && parts.length === 3 && method === 'PATCH') {
+      const application = apps.find((item) => item.id === parts[2]);
+      if (!application) return json({ message: 'Application not found.' }, 404);
+      const history = Array.isArray(application.stageHistory) ? application.stageHistory as MockRecord[] : [];
+      history.push({ id: `stage-${Date.now()}`, fromStage: application.stage, toStage: body.stage, createdAt: new Date().toISOString() });
+      Object.assign(application, { stage: body.stage, status: body.stage, stageHistory: history }); return json(clone(application));
+    }
+    if (parts[1] === 'applications' && parts[2] && parts[3] === 'stage' && method === 'PATCH') {
+      const application = apps.find((item) => item.id === parts[2]);
+      if (!application) return json({ message: 'Application not found.' }, 404);
+      const history = Array.isArray(application.stageHistory) ? application.stageHistory as MockRecord[] : [];
+      history.push({ id: `stage-${Date.now()}`, fromStage: application.stage, toStage: body.stage, createdAt: new Date().toISOString() });
+      Object.assign(application, { stage: body.stage, status: body.stage, stageHistory: history }); return json(clone(application));
+    }
+    if (path === '/recruitment/interviews' && method === 'POST') {
+      const application = apps.find((item) => item.id === body.applicationId);
+      if (!application) return json({ message: 'Choose an existing application.' }, 404);
+      const created = { id: `interview-${Date.now()}`, applicationId: application.id, title: String(body.title ?? 'Interview'), scheduledAt: String(body.scheduledAt ?? new Date().toISOString()), status: 'SCHEDULED', mode: body.mode ?? 'video', locationOrLink: body.locationOrLink ?? null, candidate: application.candidate, jobOpening: application.jobOpening, feedbackEntries: [] };
+      interviewRows.unshift(created); return json(clone(created), 201);
+    }
+    if (parts[1] === 'interviews' && parts[2] && parts[3] === 'feedback' && method === 'POST') {
+      const interview = interviewRows.find((item) => item.id === parts[2]);
+      if (!interview) return json({ message: 'Interview not found.' }, 404);
+      const feedback = Array.isArray(interview.feedbackEntries) ? interview.feedbackEntries as MockRecord[] : [];
+      const created = { id: `feedback-${Date.now()}`, rating: Number(body.rating), feedback: String(body.feedback ?? '') };
+      feedback.push(created); interview.feedbackEntries = feedback; return json(clone(created), 201);
+    }
+    const key = resourceFor(path);
+    const value = key === 'applications' ? apps : lists[key] ?? [];
+    return json({ items: clone(value), data: clone(value), candidates: clone(lists.candidates ?? []), applications: clone(apps), interviews: clone(interviewRows), offers: clone(lists.offers ?? []), total: value.length, page: 1, pageSize: 100, meta: { page: 1, pageSize: 100, total: value.length, totalPages: 1 } });
+  }
   if (path.includes('/projects')) {
     const route = new URL(path, 'https://prototype.invalid').pathname;
     const key = route.includes('/tasks') ? 'tasks' : resourceFor(route);
@@ -814,10 +984,10 @@ function responseFor(pathname: string, init: RequestInit) {
     if (key === 'tasks' && self) {
       const query = new URL(path, 'https://prototype.invalid').searchParams;
       const ownTasks = (lists.tasks ?? []).filter((task) => (task as { assignees?: Array<{ id?: string }> }).assignees?.some((assignee) => assignee.id === self.id));
-      const filtered = ownTasks.filter((task) => (!query.has('projectId') || task.projectId === query.get('projectId')) && (!query.has('status') || task.status === query.get('status')) && (!query.has('search') || `${task.title} ${task.description}`.toLowerCase().includes(query.get('search')!.toLowerCase())));
+      const filtered = ownTasks.filter((task) => (!query.has('projectId') || task.projectId === query.get('projectId')) && (!query.has('status') || task.status === query.get('status')) && (!query.has('priority') || task.priority === query.get('priority')) && (!query.has('search') || `${task.title} ${task.description}`.toLowerCase().includes(query.get('search')!.toLowerCase())));
       return json(clone(filtered));
     }
-    if (key === 'tasks') { const query = new URL(path, 'https://prototype.invalid').searchParams; const filtered = value.filter((task) => (!query.has('projectId') || task.projectId === query.get('projectId')) && (!query.has('status') || task.status === query.get('status')) && (!query.has('search') || `${task.title} ${task.description}`.toLowerCase().includes(query.get('search')!.toLowerCase()))); return json(clone(filtered)); }
+    if (key === 'tasks') { const query = new URL(path, 'https://prototype.invalid').searchParams; const filtered = value.filter((task) => (!query.has('projectId') || task.projectId === query.get('projectId')) && (!query.has('status') || task.status === query.get('status')) && (!query.has('priority') || task.priority === query.get('priority')) && (!query.has('search') || `${task.title} ${task.description}`.toLowerCase().includes(query.get('search')!.toLowerCase()))); return json(clone(filtered)); }
     if (key === 'projects') { const query = new URL(path, 'https://prototype.invalid').searchParams; const filtered = value.filter((project) => (!query.has('status') || project.status === query.get('status') || (query.get('status') === 'ACTIVE' && project.status === 'IN_PROGRESS')) && (!query.has('priority') || project.priority === query.get('priority')) && (!query.has('search') || `${project.name} ${project.code} ${project.description}`.toLowerCase().includes(query.get('search')!.toLowerCase()))); const perPage = Number(query.get('limit') ?? 100); const page = Number(query.get('page') ?? 1); const pageItems = filtered.slice((page - 1) * perPage, page * perPage).map((project) => { const projectTasks = (lists.tasks ?? []).filter((task) => task.projectId === project.id); const completed = projectTasks.filter((task) => task.status === 'COMPLETED').length; const progress = projectTasks.length ? Math.round(projectTasks.reduce((sum, task) => sum + Number((task as { progress?: number }).progress ?? (task.status === 'COMPLETED' ? 100 : task.status === 'IN_PROGRESS' ? 55 : 0)), 0) / projectTasks.length) : 0; return { ...project, startDate: project.startDate ?? '2026-11-01', deadline: project.deadline ?? project.dueDate ?? null, taskCount: projectTasks.length, completedCount: completed, progress }; }); return json({ items: clone(pageItems), projects: clone(pageItems), total: filtered.length }); }
     return json(clone(value));
   }
@@ -853,20 +1023,22 @@ function responseFor(pathname: string, init: RequestInit) {
   if (path.startsWith('/platform/')) {
     const now = new Date().toISOString();
     const organization = { id: prototypeOrganization.id, name: prototypeOrganization.name, email: 'people@suryatech.in', slug: prototypeOrganization.slug, status: 'ACTIVE', createdAt: '2024-04-15T09:00:00.000Z', updatedAt: now, _count: { memberships: employees.length, employeeProfiles: employees.length } };
-    const plans = [{ id: 'plan-1', key: 'enterprise', name: 'Enterprise', description: 'Complete HR operations for growing organizations.', isActive: true, product: { slug: 'people-pilot-hrm', name: 'Suryatech HRM', isActive: true }, entitlements: { maxEmployees: 500, maxStorageMb: 50000, modules: ['employees', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'documents', 'reports'] }, prices: [{ id: 'price-monthly', billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR', version: 1, isActive: true }] }];
+    const plans = subscriptionPlans.map((plan) => ({ ...plan, isActive: true, product: { slug: 'hrm', name: 'Suryatech HRM', isActive: true }, prices: plan.prices.map((price) => ({ ...price, version: 1, isActive: true })) }));
+    const enterprisePlan = plans.find((plan) => plan.key === 'enterprise')!;
+    const enterpriseMonthly = enterprisePlan.prices.find((price) => price.billingInterval === 'MONTHLY')!;
     const users = [{ id: 'demo-platform-admin', email: 'devika.shah@demo.suryatech.in', firstName: 'Devika', lastName: 'Shah', timeZone: 'Asia/Kolkata', locale: 'en', isActive: true, createdAt: '2024-01-01T09:00:00.000Z', updatedAt: now, platformRole: { id: 'platform-admin-role', key: 'platform_admin', name: 'Platform Admin', scope: 'PLATFORM' } }];
     const parts = path.split('/').filter(Boolean);
     if (path === '/platform/me') return json({ ...users[0], platformPermissions: ['platform.tenants.view', 'platform.tenants.manage', 'platform.plans.manage'] });
-    if (path === '/platform/overview') return json({ totalOrganizations: 1, activeOrganizations: 1, suspendedOrganizations: 0, totalUsers: employees.length, totalEmployees: employees.length, activeSubscriptions: 1, trialSubscriptions: 0, expiredSubscriptions: 0, expiringSubscriptions: 0, availablePlans: 1, pendingPayments: 0, successfulPayments: 1, failedPayments: 0, verifiedRevenueMinor: 249900, planDistribution: [{ id: 'plan-1', key: 'enterprise', name: 'Enterprise', count: 1 }], recentOrganizations: [organization], recentSubscriptions: [{ id: 'subscription-1', status: 'ACTIVE', updatedAt: now, organization: { id: organization.id, name: organization.name }, plan: { key: 'enterprise', name: 'Enterprise' }, price: { billingInterval: 'MONTHLY', amountMinor: 249900, currency: 'INR' } }], recentPayments: [], recentActivities: [], monthlyMetrics: [{ month: 'Dec 2026', organizations: 1, subscriptions: 1, users: employees.length, verifiedPayments: 1, revenueMinor: 249900 }] });
+    if (path === '/platform/overview') return json({ totalOrganizations: 1, activeOrganizations: 1, suspendedOrganizations: 0, totalUsers: employees.length, totalEmployees: employees.length, activeSubscriptions: 1, trialSubscriptions: 0, expiredSubscriptions: 0, expiringSubscriptions: 0, availablePlans: 1, pendingPayments: 0, successfulPayments: 1, failedPayments: 0, verifiedRevenueMinor: enterpriseMonthly.amountMinor, planDistribution: [{ id: 'plan-1', key: 'enterprise', name: 'Enterprise', count: 1 }], recentOrganizations: [organization], recentSubscriptions: [{ id: 'subscription-1', status: 'ACTIVE', updatedAt: now, organization: { id: organization.id, name: organization.name }, plan: { key: 'enterprise', name: 'Enterprise' }, price: { billingInterval: 'MONTHLY', amountMinor: enterpriseMonthly.amountMinor, currency: enterpriseMonthly.currency } }], recentPayments: [], recentActivities: [], monthlyMetrics: [{ month: 'Dec 2026', organizations: 1, subscriptions: 1, users: employees.length, verifiedPayments: 1, revenueMinor: enterpriseMonthly.amountMinor }] });
     if (path.startsWith('/platform/organizations/') && path.includes('/leave-types')) return json({ organization: { id: organization.id, name: organization.name }, data: [] });
-    if (path.startsWith('/platform/organizations/') && path.includes('/subscription')) return json({ id: 'subscription-1', organizationId: organization.id, planId: 'plan-1', status: 'ACTIVE', startsAt: '2026-01-01T00:00:00.000Z', plan: plans[0], price: plans[0]!.prices[0], usage: { registeredUsers: employees.length, employeeCount: employees.length, seatLimit: 500, employeeLimit: 500, availableSeats: 470, availableEmployees: 470, billingInterval: 'MONTHLY', billingTotalMinor: 249900, monthlyTotalMinor: 249900 } });
+    if (path.startsWith('/platform/organizations/') && path.includes('/subscription')) return json({ id: 'subscription-1', organizationId: organization.id, planId: enterprisePlan.id, status: 'ACTIVE', startsAt: '2026-01-01T00:00:00.000Z', plan: enterprisePlan, price: enterpriseMonthly, usage: { registeredUsers: employees.length, employeeCount: employees.length, seatLimit: enterprisePlan.entitlements.maxUsers, employeeLimit: enterprisePlan.entitlements.maxEmployees, availableSeats: enterprisePlan.entitlements.maxUsers - employees.length, availableEmployees: enterprisePlan.entitlements.maxEmployees - employees.length, billingInterval: 'MONTHLY', billingTotalMinor: enterpriseMonthly.amountMinor, monthlyTotalMinor: enterpriseMonthly.amountMinor } });
     if (path.startsWith('/platform/organizations/') && parts.length === 3) return json(organization);
     if (path.startsWith('/platform/organizations')) return json({ data: [organization], meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 } });
     if (path.startsWith('/platform/users')) return json(parts.length > 2 ? users[0] : { data: users, meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 } });
     if (path === '/platform/roles') return json([{ id: 'platform-admin-role', key: 'platform_admin', name: 'Platform Admin' }]);
-    if (path.startsWith('/platform/plans/modules')) return json(['employees', 'attendance', 'leave', 'payroll', 'recruitment', 'projects', 'documents', 'reports'].map((key) => ({ key, label: key.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) })));
-    if (path.startsWith('/platform/plans')) return json(parts.length > 2 ? plans[0] : plans);
-    if (path.startsWith('/platform/subscriptions')) return json({ data: [{ organization, subscription: { id: 'subscription-1', organizationId: organization.id, planId: 'plan-1', status: 'ACTIVE', startsAt: '2026-01-01T00:00:00.000Z', plan: plans[0], price: plans[0]!.prices[0] } }], meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 } });
+    if (path.startsWith('/platform/plans/modules')) return json([...new Set(subscriptionPlans.flatMap((plan) => [...plan.entitlements.modules]))].map((key) => ({ key, label: key.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) })));
+    if (path.startsWith('/platform/plans')) return json(parts.length > 2 ? plans.find((plan) => plan.id === parts[2]) ?? enterprisePlan : plans);
+    if (path.startsWith('/platform/subscriptions')) return json({ data: [{ organization, subscription: { id: 'subscription-1', organizationId: organization.id, planId: enterprisePlan.id, status: 'ACTIVE', startsAt: '2026-01-01T00:00:00.000Z', plan: enterprisePlan, price: enterpriseMonthly } }], meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 } });
     if (path.startsWith('/platform/audit-logs')) return json({ data: [{ id: 'platform-audit-1', action: 'organization.created', entityType: 'Organization', entityId: organization.id, createdAt: now }], meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 } });
     return json({ data: [], items: [], total: 0, meta: { page: 1, pageSize: 20, total: 0, totalPages: 1 } });
   }

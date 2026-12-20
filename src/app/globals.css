@@ -207,3 +207,10 @@ table thead {
     scroll-behavior: auto !important;
   }
 }
+@keyframes module-guide-drop {
+  from { opacity: 0; transform: translate(-50%, -1.25rem); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.module-guide-enter { animation: module-guide-drop 280ms ease-out both; }
+.module-guide-exit { animation: module-guide-drop 220ms ease-in reverse both; }
+@media (prefers-reduced-motion: reduce) { .module-guide-enter, .module-guide-exit { animation: none; } }

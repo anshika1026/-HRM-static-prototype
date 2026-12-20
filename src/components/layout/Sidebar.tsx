@@ -10,7 +10,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { apiFetch } from '@/lib/http';
-import { ClipboardCheck, Clock3, GraduationCap, LifeBuoy, Laptop, Megaphone, Briefcase, } from 'lucide-react';
+import { ClipboardCheck, Clock3, GraduationCap, LifeBuoy, Laptop, Megaphone, Briefcase } from 'lucide-react';
 import {
   IconDashboard,
   IconEmployees,
@@ -102,6 +102,8 @@ export function Sidebar({
   const { t } = useLocale();
   const { sidebarSize } = useTheme();
   const [modulePreferences, setModulePreferences] = useState<Record<string, boolean> | null>(null);
+  const [orderedHrefs, setOrderedHrefs] = useState<string[] | null>(null);
+  const [draggingHref, setDraggingHref] = useState<string | null>(null);
   const preferenceUserId = user?.id;
   const preferenceUserRole = user?.role;
   useEffect(() => {
@@ -140,6 +142,26 @@ export function Sidebar({
     return (routePreference[item.href] ?? []).every((key) => modulePreferences[key] !== false);
   };
   const navigation = roleNavigation.filter(preferenceAllowed);
+  const orderKey = `peoplepilot-sidebar-order:${user?.role ?? 'guest'}`;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(orderKey) ?? 'null') as unknown;
+      setOrderedHrefs(Array.isArray(saved) ? saved.filter((href): href is string => typeof href === 'string') : null);
+    } catch { setOrderedHrefs(null); }
+  }, [orderKey]);
+  const visibleNavigation = orderedHrefs ? [...navigation].sort((a, b) => {
+    const ai = orderedHrefs.indexOf(a.href), bi = orderedHrefs.indexOf(b.href);
+    return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
+  }) : navigation;
+  const moveNavigation = (source: string, target: string) => {
+    if (source === target) return;
+    const hrefs = visibleNavigation.map((item) => item.href);
+    const from = hrefs.indexOf(source), to = hrefs.indexOf(target);
+    if (from < 0 || to < 0) return;
+    hrefs.splice(to, 0, hrefs.splice(from, 1)[0]!);
+    setOrderedHrefs(hrefs);
+    try { window.localStorage.setItem(orderKey, JSON.stringify(hrefs)); } catch { /* The current session remains reordered. */ }
+  };
 
   return (
     <>
@@ -180,11 +202,11 @@ export function Sidebar({
 
         <nav className={`sidebar-scroll flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain py-2 ${collapsed ? 'px-3 md:px-2' : 'px-3'}`}>
           <ul className="space-y-1">
-            {navigation.map((item) => {
+            {visibleNavigation.map((item) => {
               const active = isActive(item.href);
               const Icon = item.icon;
               return (
-                <li key={item.href}>
+                <li key={item.href} draggable onDragStart={(event) => { setDraggingHref(item.href); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', item.href); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); moveNavigation(draggingHref ?? event.dataTransfer.getData('text/plain'), item.href); setDraggingHref(null); }} onDragEnd={() => setDraggingHref(null)} className={`cursor-grab active:cursor-grabbing ${draggingHref === item.href ? 'opacity-50' : 'hover:opacity-95'}`}>
                   <Link
                     href={item.href}
                     prefetch={false}

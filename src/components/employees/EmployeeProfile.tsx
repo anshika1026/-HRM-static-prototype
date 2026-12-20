@@ -44,9 +44,9 @@ const formatDate = (iso?: string | null): string => {
 
 const valueOrDash = (value?: string | number | null) => value == null || value === '' ? '—' : String(value);
 
-export default function EmployeeProfile() {
+export default function EmployeeProfile({ employeeIdOverride }: { employeeIdOverride?: string } = {}) {
   const params = useParams<{ id: string | undefined }>();
-  const employeeId = params?.id;
+  const employeeId = employeeIdOverride ?? params?.id;
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [payroll, setPayroll] = useState<EmployeePayrollProfile | null>(null);

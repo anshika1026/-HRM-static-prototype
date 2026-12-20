@@ -13,6 +13,7 @@ export interface AttendanceRecord {
   latitude?: number | null;
   longitude?: number | null;
   locationAddress?: string | null;
+  locationName?: string | null;
   locationSource?: string | null;
   status: AttendanceStatus;
   lateMinutes: number;

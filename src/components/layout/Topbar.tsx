@@ -12,6 +12,7 @@ import { apiFetch } from '@/lib/http';
 import { OrganizationMark } from '@/components/branding/OrganizationMark';
 import Link from 'next/link';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { useCurrency } from '@/components/providers/CurrencyProvider';
 
 type StoredNotification = { id: string; title: string; message: string; eventType: string; createdAt: string; readAt: string | null; relatedEntityType?: string | null; relatedEntityId?: string | null };
 
@@ -30,6 +31,7 @@ export function Topbar({
 }) {
   const { theme, toggleTheme } = useTheme();
   const { locale, t } = useLocale();
+  const { currency, setCurrency } = useCurrency();
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifications, setNotifications] = useState<StoredNotification[]>([]);
   const [toasts, setToasts] = useState<StoredNotification[]>([]);
@@ -121,6 +123,15 @@ export function Topbar({
 
         <div className="ml-auto flex items-center gap-2 sm:ml-0">
           <span className="hidden text-xs font-medium text-muted-foreground lg:inline">{today}</span>
+          <select
+            aria-label="Currency"
+            value={currency}
+            onChange={(event) => setCurrency(event.target.value === 'INR' ? 'INR' : 'USD')}
+            className="h-9 rounded-lg border border-border bg-muted/50 px-2 text-xs font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <option value="USD">USD</option>
+            <option value="INR">INR</option>
+          </select>
           <button
             type="button"
             onClick={toggleTheme}

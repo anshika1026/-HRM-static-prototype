@@ -305,11 +305,11 @@ export default function EmployeeDirectory() {
             const isActive = emp.employmentStatus === 'ACTIVE';
             return <article key={emp.id} className="relative rounded-md border border-[#e5e7eb] bg-white p-5 text-center shadow-[0_1px_1px_rgba(15,23,42,.08)]">
               <span className="absolute right-3 top-3"><Dropdown trigger={<Button variant="ghost" size="icon" aria-label={`Actions for ${name}`}><MoreVertical className="h-4 w-4"/></Button>} items={[
-                { id: 'view', label: 'View employee', icon: <IconEye className="h-4 w-4"/>, onClick: () => router.push(`/employees/${emp.id}`) },
+                { id: 'view', label: 'View employee', icon: <IconEye className="h-4 w-4"/>, onClick: () => router.push(`/employees/profile?employeeId=${encodeURIComponent(emp.id)}`) },
                 { id: 'edit', label: 'Edit employee', icon: <IconEdit className="h-4 w-4"/>, onClick: () => router.push(`/employees/${emp.id}/edit`) },
                 { id: isActive ? 'deactivate' : 'activate', label: isActive ? 'Deactivate' : 'Activate', danger: isActive, icon: <IconX className="h-4 w-4"/>, onClick: () => { setConfirmTarget({ id: emp.id, to: isActive ? 'TERMINATED' : 'ACTIVE', label: isActive ? 'Deactivate' : 'Activate' }); setConfirmOpen(true); } },
               ]}/></span>
-              <button type="button" onClick={() => router.push(`/employees/${emp.id}`)} className="mx-auto block rounded-full border border-[#fb6120] p-1"><span className="relative block"><Avatar name={name} src={resolveAvatarUrl(emp.user.avatarUrl, emp.user.id)} size="lg"/><i className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${isActive ? 'bg-[#00c861]' : 'bg-[#ed1111]'}`}/></span></button>
+              <button type="button" onClick={() => router.push(`/employees/profile?employeeId=${encodeURIComponent(emp.id)}`)} className="mx-auto block rounded-full border border-[#fb6120] p-1"><span className="relative block"><Avatar name={name} src={resolveAvatarUrl(emp.user.avatarUrl, emp.user.id)} size="lg"/><i className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${isActive ? 'bg-[#00c861]' : 'bg-[#ed1111]'}`}/></span></button>
               <h3 className="mt-3 text-sm font-semibold text-[#12294a]">{name}</h3><p className="mt-1 inline-block rounded bg-[#f9eefa] px-2 py-1 text-xs text-[#ad35c1]">{emp.designation?.name ?? emp.department?.name ?? 'Employee'}</p>
               <div className="mt-5 grid grid-cols-2 gap-3 text-left text-xs"><div><p className="text-[#718096]">Employee ID</p><p className="mt-1 font-medium text-[#13294b]">{emp.employeeId}</p></div><div><p className="text-[#718096]">Department</p><p className="mt-1 truncate font-medium text-[#13294b]">{emp.department?.name ?? '—'}</p></div><div><p className="text-[#718096]">Joining date</p><p className="mt-1 font-medium text-[#13294b]">{new Date(emp.hireDate).toLocaleDateString()}</p></div><div><p className="text-[#718096]">Status</p><p className="mt-1 font-medium text-[#13294b]">{STATUS_LABEL[emp.employmentStatus] ?? labelFor(EMPLOYMENT_STATUSES, emp.employmentStatus)}</p></div></div>
               <div className="mt-4 truncate border-t border-[#eceef0] pt-3 text-left text-xs text-[#52657b]">{emp.user.email}</div>
@@ -363,7 +363,7 @@ export default function EmployeeDirectory() {
                           <Dropdown
                             trigger={<Button variant="ghost" size="icon" aria-label={`Actions for ${name}`}><IconUser className="h-4 w-4" /></Button>}
                             items={[
-                              { id: 'view', label: 'View', icon: <IconEye className="h-4 w-4" />, onClick: () => router.push(`/employees/${emp.id}`) },
+                              { id: 'view', label: 'View', icon: <IconEye className="h-4 w-4" />, onClick: () => router.push(`/employees/profile?employeeId=${encodeURIComponent(emp.id)}`) },
                               { id: 'edit', label: 'Edit', icon: <IconEdit className="h-4 w-4" />, onClick: () => router.push(`/employees/${emp.id}/edit`) },
                               { id: isActive ? 'deactivate' : 'activate', label: isActive ? 'Deactivate' : 'Activate', danger: isActive, icon: <IconX className="h-4 w-4" />, onClick: () => { setConfirmTarget({ id: emp.id, to: isActive ? 'TERMINATED' : 'ACTIVE', label: isActive ? 'Deactivate' : 'Activate' }); setConfirmOpen(true); } },
                             ]}

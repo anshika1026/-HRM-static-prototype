@@ -304,6 +304,7 @@ export function EmployeeForm({ mode, initial, onSave, onCancel }: EmployeeFormPr
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [invitationDelivery, setInvitationDelivery] = useState<string | null>(null);
   const [createdEmployee, setCreatedEmployee] = useState<Employee | null>(null);
+  const [joinNotification, setJoinNotification] = useState<{ enabled: boolean; recipients: string[] }>({ enabled: false, recipients: [] });
   const [activeFormTab, setActiveFormTab] = useState<TabId>('personal');
   const [referenceError, setReferenceError] = useState<string | null>(null);
   const [departments, setDepartments] = useState<ReferenceOption[]>([]);
@@ -451,6 +452,9 @@ export function EmployeeForm({ mode, initial, onSave, onCancel }: EmployeeFormPr
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.workEmail)) nextErrors.workEmail = 'Enter a valid email address';
     if (!form.hireDate) nextErrors.hireDate = 'Hire date is required';
     if (!form.employmentType) nextErrors.employmentType = 'Employment type is required';
+    if (mode === 'create' && !form.departmentId) nextErrors.departmentId = 'Choose a department';
+    if (mode === 'create' && !form.designationId) nextErrors.designationId = 'Choose a designation';
+    if (mode === 'create' && !form.branchId) nextErrors.branchId = 'Choose a branch';
     if (form.personalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.personalEmail)) nextErrors.personalEmail = 'Enter a valid personal email';
     if (form.emergencyContactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.emergencyContactEmail)) nextErrors.emergencyContactEmail = 'Enter a valid emergency contact email';
     if (form.contractStartDate && form.contractEndDate && form.contractEndDate < form.contractStartDate) nextErrors.contractEndDate = 'Contract end date must be after its start date';
@@ -494,6 +498,19 @@ export function EmployeeForm({ mode, initial, onSave, onCancel }: EmployeeFormPr
         setPhotoReference(saved.user.avatarUrl ?? null);
         const invite = (saved as typeof saved & { invitation?: { delivery?: string } }).invitation;
         setInvitationDelivery(invite?.delivery ?? null);
+        try {
+          const settings = JSON.parse(window.localStorage.getItem('peoplepilot-new-employee-email-settings-v1') ?? 'null') as { enabled?: boolean; notifyAllActive?: boolean; recipientIds?: string[] } | null;
+          const isEnabled = settings?.enabled === true;
+          const departmentId = saved.department?.id ?? form.departmentId;
+          const team = managers.filter((employee) => employee.employmentStatus === 'ACTIVE' && employee.department?.id === departmentId && employee.id !== saved.id);
+          const recipients = isEnabled ? team.filter((employee) => settings?.notifyAllActive !== false || settings?.recipientIds?.includes(employee.id)).map((employee) => `${employee.user.firstName} ${employee.user.lastName} <${employee.user.email}>`) : [];
+          setJoinNotification({ enabled: isEnabled, recipients });
+          if (isEnabled) {
+            const logKey = 'peoplepilot-demo-employee-join-notifications-v1';
+            const prior = JSON.parse(window.localStorage.getItem(logKey) ?? '[]') as Array<Record<string, unknown>>;
+            window.localStorage.setItem(logKey, JSON.stringify([{ id: `join-notice-${saved.id}`, employeeId: saved.id, departmentId, recipients, simulatedAt: new Date().toISOString() }, ...prior]));
+          }
+        } catch { setJoinNotification({ enabled: false, recipients: [] }); }
       }
       onSave?.(saved);
       if (!onSave && mode === 'edit') router.push(`/employees/${saved.id}`);
@@ -708,6 +725,7 @@ export function EmployeeForm({ mode, initial, onSave, onCancel }: EmployeeFormPr
           value={form.departmentId}
           options={departmentOptions}
           onChange={(value) => updateField('departmentId', value)}
+          error={errors.departmentId}
         />
         <SearchableCreatableSelect
           label="Designation"
@@ -715,6 +733,7 @@ export function EmployeeForm({ mode, initial, onSave, onCancel }: EmployeeFormPr
           options={designationOptions}
           onChange={(value) => updateField('designationId', value)}
           onCreate={canCreateMasterData ? (name) => createNamedOption((value) => createDesignation({ name: value, departmentId: form.departmentId || undefined }), setDesignations, name) : undefined}
+          error={errors.designationId}
         />
         <SearchableCreatableSelect
           label="Branch"
@@ -722,6 +741,7 @@ export function EmployeeForm({ mode, initial, onSave, onCancel }: EmployeeFormPr
           options={branchOptions}
           onChange={(value) => updateField('branchId', value)}
           onCreate={canCreateMasterData ? (name) => createNamedOption((value) => createBranch({ name: value }), setBranches, name) : undefined}
+          error={errors.branchId}
         />
         <SearchableCreatableSelect label="Reporting manager" value={form.managerId} options={managerOptions} onChange={(value) => updateField('managerId', value)} placeholder="Search employees" />
         <SearchableCreatableSelect label="Business unit" value={form.businessUnit} options={optionsFor('BUSINESS_UNIT', form.businessUnit)} onChange={(value) => updateField('businessUnit', value)} onCreate={canCreateMasterData ? createOption('BUSINESS_UNIT') : undefined} />
@@ -836,7 +856,7 @@ export function EmployeeForm({ mode, initial, onSave, onCancel }: EmployeeFormPr
       </div>
 
       {referenceError && <div className="rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">Failed to load employee reference data: {referenceError}</div>}
-      {createdEmployee && <div role="status" className="space-y-3 rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900"><div><p className="font-semibold">Employee created successfully.</p><p className="mt-1">{createdEmployee.employeeId} · {createdEmployee.user.firstName} {createdEmployee.user.lastName} has been added to this organization.</p></div>{invitationDelivery && <p>{invitationDelivery === 'QUEUED' ? 'The account activation invitation was queued for delivery.' : invitationDelivery === 'SENT' ? 'The account activation invitation was sent.' : invitationDelivery === 'EXISTING_ACCOUNT_LINKED' ? 'The employee was linked to an existing company account.' : 'Invitation delivery failed. An administrator can retry it from Manage Account Access.'}</p>}<Button type="button" variant="outline" onClick={() => router.push('/employees')}>View employee directory</Button></div>}
+      {createdEmployee && <div role="status" className="space-y-3 rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900"><div><p className="font-semibold">Employee created successfully.</p><p className="mt-1">{createdEmployee.employeeId} · {createdEmployee.user.firstName} {createdEmployee.user.lastName} has been added to this organization.</p></div><div className="rounded-lg bg-white/70 p-3"><p className="font-semibold">Department team notification</p>{joinNotification.enabled ? <><p className="mt-1">Demo notification simulated for {joinNotification.recipients.length} recipient{joinNotification.recipients.length === 1 ? '' : 's'}. No email was sent.</p>{joinNotification.recipients.length > 0 && <ul className="mt-2 list-inside list-disc">{joinNotification.recipients.map((recipient) => <li key={recipient}>{recipient}</li>)}</ul>}{joinNotification.recipients.length === 0 && <p className="mt-1">No selected active recipients belong to this department.</p>}</> : <p className="mt-1">No department team notification was generated because the setting is disabled.</p>}</div>{invitationDelivery && <p>{invitationDelivery === 'QUEUED' ? 'The account activation invitation was queued for delivery.' : invitationDelivery === 'SENT' ? 'The account activation invitation was sent.' : invitationDelivery === 'EXISTING_ACCOUNT_LINKED' ? 'The employee was linked to an existing company account.' : 'Invitation delivery failed. An administrator can retry it from Manage Account Access.'}</p>}<Button type="button" variant="outline" onClick={() => router.push('/employees')}>View employee directory</Button></div>}
       {submitError && <div className="rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">{submitError}</div>}
       {Object.keys(errors).length > 0 && <div role="alert" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"><p className="font-semibold">The employee was not submitted. Fix the following fields:</p><ul className="list-inside list-disc">{Object.entries(errors).map(([field, message]) => <li key={field}>{message}</li>)}</ul></div>}
 

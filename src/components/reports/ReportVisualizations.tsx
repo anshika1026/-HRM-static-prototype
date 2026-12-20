@@ -1,5 +1,7 @@
 'use client';
 
+import { formatCurrency } from '@/lib/currency';
+
 type Row = Record<string, unknown>;
 type Props = { section: string; data: Row };
 type ChartSpec = { title: string; key: string; label: string; value: string; format?: 'money' | 'percent'; kind: 'bar' | 'line' };
@@ -23,7 +25,7 @@ const PALETTE = ['#f26722', '#12bf62', '#2085e8', '#a344b7', '#e34a7b', '#e5a900
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value.filter((row): row is Row => Boolean(row) && typeof row === 'object') : [];
 const num = (value: unknown): number => typeof value === 'number' ? value : typeof value === 'string' ? Number(value) || 0 : 0;
 const labelOf = (row: Row, key: string) => String(row[key] ?? 'Unspecified').replaceAll('_', ' ');
-const valueText = (value: number, format?: ChartSpec['format']) => format === 'money' ? new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value) : `${value.toLocaleString()}${format === 'percent' ? '%' : ''}`;
+const valueText = (value: number, format?: ChartSpec['format']) => format === 'money' ? formatCurrency(value, 'INR') : `${value.toLocaleString()}${format === 'percent' ? '%' : ''}`;
 
 function Chart({ spec, data, index }: { spec: ChartSpec; data: Row; index: number }) {
   let values = rows(data[spec.key]).map((row) => ({ label: labelOf(row, spec.label), value: num(row[spec.value]), series: String(row.status ?? row.type ?? '') }));

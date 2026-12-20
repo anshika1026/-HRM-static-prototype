@@ -101,6 +101,8 @@ const connectedAppDefaults = [
   { id: 'slack', name: 'Slack', detail: 'Team messaging integration demo state.', connected: false },
   { id: 'github', name: 'GitHub', detail: 'Project link integration demo state.', connected: false },
   { id: 'gmail', name: 'Gmail', detail: 'Mail integration is unavailable until a provider is configured.', connected: false },
+  { id: 'google-meet', name: 'Google Meet', detail: 'Schedule video interviews with a demo Meet link. No Google account is connected.', connected: false },
+  { id: 'zoom', name: 'Zoom', detail: 'Schedule video interviews with a demo Zoom link. No Zoom account is connected.', connected: false },
 ];
 
 function getDefaults(section: string): Draft {
